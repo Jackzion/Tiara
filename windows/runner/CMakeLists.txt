@@ -38,3 +38,20 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# Release a still-running app instance before this project builds.
+#
+# Why: a leftover <app>.exe keeps runner\<Config>\*.dll (WebView2Loader.dll,
+# plugin DLLs) mapped, so the incremental copy into runner\<Config> fails with
+# MSB3021 / MSB3027 after 10 retries and 'flutter run' reports
+# "App failed to start". Hooking it into the build covers every entry point
+# (flutter run, flutter build windows, VS Code F5, plain MSBuild) - no manual
+# taskkill needed. See tool/kill-stale-app.ps1 for the actual logic.
+get_filename_component(APP_TOOL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../tool" ABSOLUTE)
+
+add_custom_command(TARGET ${BINARY_NAME} PRE_BUILD
+  COMMAND powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass
+          -File "${APP_TOOL_DIR}/kill-stale-app.ps1" -ExeName "${BINARY_NAME}"
+  COMMENT "Stopping a stale ${BINARY_NAME}.exe so runner outputs can be replaced"
+  VERBATIM
+)

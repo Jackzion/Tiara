@@ -137,6 +137,10 @@ dart run tool/sync_web_assets.dart
 
 无头 WebView 取流依赖 WebView2 运行时（Windows 10/11 一般自带）。
 
+**构建前会自动结束残留的 `movies.exe`。** 窗口关闭后进程偶尔仍驻留（调试会话被中断、终端被关闭），它会占住 `build\windows\x64\runner\<Config>\WebView2Loader.dll`，于是下次构建在复制 DLL 时重试 10 次后报 MSB3021 / MSB3027，`flutter run` 只显示 `App failed to start`。`windows/runner/CMakeLists.txt` 挂了 PRE_BUILD 钩子：`flutter run` / `flutter build windows` / VS Code F5 / 直接 MSBuild 都会先跑 `tool/kill-stale-app.ps1`——优雅关闭（3 秒内没退出则强杀进程树），再等 DLL 真正释放；确实释放不掉才报错。所以不需要再手动 `taskkill`。
+
+唯一例外：残留进程以**管理员权限**启动而构建不是，钩子无权结束它，会打印 `cannot stop movies.exe (PID ...); it still holds ...` 并以非零码退出；此时让编辑器和构建也用同样的权限启动，或手动关掉那个实例。VS Code 的 `preLaunchTask`（`tool/prepare-run.ps1`）调用同一个脚本，行为一致。
+
 ## 规则源播放（简要）
 
 1. 详情页或源面板 **Import**，粘贴 Kazumi 规则（JSON / 数组 / 多行 / `kazumi://`）

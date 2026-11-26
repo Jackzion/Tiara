@@ -1,9 +1,14 @@
 # Pre-run preparation for Windows debug builds.
 #
 # Why this exists:
-#  1) movies.exe may stay alive after its window closes (WebView2 / audio_service /
-#     media_kit background threads). It keeps runner\Debug\WebView2Loader.dll
-#     loaded, so the next MSBuild cannot overwrite it (MSB3027 / MSB3021).
+#  1) movies.exe can outlive a debug session: closing the terminal or killing
+#     the flutter tool detaches the app instead of stopping it (a normal window
+#     close does exit, see SetQuitOnClose in windows/runner/main.cpp). The
+#     leftover keeps runner\Debug\*.dll mapped, so the next MSBuild cannot
+#     overwrite them (MSB3021 / MSB3027 -> "App failed to start"). Step 1 below
+#     stops it and waits until the files are really released. The same script is
+#     hooked into the CMake build (windows/runner/CMakeLists.txt), so this task
+#     is just the early, visible half of it.
 #  2) A low-integrity terminal cannot write to the system %TEMP%, which makes
 #     DevFS fail with PathAccessException. The workspace .tmp is used instead
 #     (launch.json points TEMP/TMP there).
@@ -17,20 +22,12 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 
 # 1. Stop a lingering app instance.
-$procs = @(Get-Process -Name movies -ErrorAction SilentlyContinue)
-if ($procs.Count -gt 0) {
-    $ids = ($procs | ForEach-Object { $_.Id }) -join ', '
-    $procs | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Milliseconds 600
-    $left = @(Get-Process -Name movies -ErrorAction SilentlyContinue)
-    if ($left.Count -gt 0) {
-        $leftIds = ($left | ForEach-Object { $_.Id }) -join ', '
-        [Console]::Error.WriteLine("prepare-run: cannot stop movies.exe (PID $leftIds); close it manually and rebuild.")
-        exit 1
-    }
-    Write-Host "prepare-run: stopped lingering movies.exe (PID $ids)"
-} else {
-    Write-Host "prepare-run: no lingering movies.exe"
+#    Shared with the CMake PRE_BUILD hook so both paths behave the same:
+#    graceful close, then force-kill the tree, then wait until the image files
+#    are actually released.
+& (Join-Path $PSScriptRoot 'kill-stale-app.ps1') -ExeName movies
+if ($LASTEXITCODE -ne 0) {
+    exit 1
 }
 
 # 2. Make sure the DevFS temp directory exists.
