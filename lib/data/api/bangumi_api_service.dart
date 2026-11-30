@@ -94,6 +94,12 @@ class BangumiApiService {
     return dio.get('/v0/subjects/$id/characters');
   }
 
+  /// 获取条目制作人员列表（职位 + 人员，见 bgumi_v0 /subjects/{id}/persons）
+  Future<Response> getSubjectPersons(int id) async {
+    await throttle.wait();
+    return dio.get('/v0/subjects/$id/persons');
+  }
+
   /// 获取角色详情（infobox / 简介 / 性别血型生日等 wiki 解析字段）
   Future<Response> getCharacter(int id) async {
     await throttle.wait();

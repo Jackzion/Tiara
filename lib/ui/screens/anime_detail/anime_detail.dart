@@ -14,18 +14,16 @@ import 'package:movies/state/anime_detail_controller.dart';
 import 'package:movies/state/main_nav_index.dart';
 import 'package:movies/state/search_state.dart';
 import 'package:movies/ui/screens/anime_detail/anime_overview.dart';
+import 'package:movies/ui/screens/anime_detail/anime_related_section.dart';
 import 'package:movies/ui/screens/anime_detail/button_row.dart';
 import 'package:movies/ui/screens/anime_detail/detail_banner.dart';
 import 'package:movies/ui/screens/anime_detail/detail_image.dart';
-import 'package:movies/ui/screens/anime_detail/trailer.dart';
 import 'package:movies/ui/screens/comic_source_sheet/comic_source_sheet.dart';
 import 'package:movies/ui/screens/novel_source_sheet/novel_source_sheet.dart';
 import 'package:movies/ui/screens/source_sheet/source_sheet.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_character_sheet.dart';
-import 'package:movies/ui/widgets/archive/archive_comments_section.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
-import 'package:movies/ui/widgets/horiz_cast.dart';
 import 'package:movies/ui/widgets/net_error_view.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 
@@ -172,47 +170,37 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
                         ),
                       ],
                     ),
-                    if (trailerVideos.isNotEmpty) ...[
-                      const SizedBox(height: 36),
-                      const ArchiveSection(title: '预告', code: '04 / TRAILERS'),
-                      const SizedBox(height: 14),
-                      Trailer(
-                        videos: trailerVideos,
-                        onVideoTap: (video) {
-                          final playContext = PlayContext(
-                            animeId: widget.animeId,
-                            title: details.title ?? '',
-                            detailUrl: video.videoUrl,
-                            roads: [],
-                            preferredEpisode: 1,
-                          );
-                          context.router.push(
-                            VideoPageRoute(
-                              animeVideo: video.youtubeId ?? '',
-                              playContext: playContext,
-                              animeDetail: detailState.animeDetails,
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                    if (characters.isNotEmpty) ...[
-                      const SizedBox(height: 36),
-                      const ArchiveSection(title: '演职员', code: '05 / CAST'),
-                      const SizedBox(height: 14),
-                      HorizontalCast(
-                        characters: characters,
-                        // 点击角色卡 → 底部弹出角色详情（懒加载 /v0/characters/{id}）
-                        onCharacterTap: (character) =>
-                            showArchiveCharacterSheet(
-                              context,
-                              character: character,
-                            ),
-                      ),
-                    ],
-                    // 短评区（Next API 分页）；与演职员无关，恒定展示
                     const SizedBox(height: 36),
-                    ArchiveCommentsSection(subjectId: widget.animeId),
+                    AnimeRelatedSection(
+                      subjectId: widget.animeId,
+                      characters: characters,
+                      // 预告只给 TV 动画；没有预告时页签自动不出现
+                      trailers: details.type == 'TV'
+                          ? trailerVideos
+                          : const [],
+                      onTrailerTap: (video) {
+                        final playContext = PlayContext(
+                          animeId: widget.animeId,
+                          title: details.title ?? '',
+                          detailUrl: video.videoUrl,
+                          roads: [],
+                          preferredEpisode: 1,
+                        );
+                        context.router.push(
+                          VideoPageRoute(
+                            animeVideo: video.youtubeId ?? '',
+                            playContext: playContext,
+                            animeDetail: detailState.animeDetails,
+                          ),
+                        );
+                      },
+                      // 点击角色卡 → 底部弹出角色详情（懒加载 /v0/characters/{id}）
+                      onCharacterTap: (character) =>
+                          showArchiveCharacterSheet(
+                            context,
+                            character: character,
+                          ),
+                    ),
                   ]),
                 ),
               ),

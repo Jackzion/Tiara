@@ -169,6 +169,8 @@ class _HorizontalAnimesState extends State<HorizontalAnimes> {
         }),
         child: RepaintBoundary(
           child: AnimeWidget(
+            // 悬停会把卡片重排到栈顶：给稳定 key，Element/State 跟着卡片走
+            key: ValueKey('${anime.bangumiId}-$index'),
             anime: anime,
             onAnimeTap: widget.onAnimeTap,
             animeType: widget.animeType,

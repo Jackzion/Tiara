@@ -46,7 +46,9 @@ class DetailSnapshot {
     }
   }
 
-  bool get hasCharacters => characters != null;
+  /// 角色列表是否已成功拉到。空列表视为“未拉到”：早期的坏缓存
+  /// （接口异常时写进 `[]`）会因此触发一次补拉，而不是永久隐藏演职员区。
+  bool get hasCharacters => characters != null && characters!.isNotEmpty;
 
   List<AnimeCharacter> get parsedCharacters {
     final result = <AnimeCharacter>[];

@@ -102,9 +102,16 @@ class AnimeCacheRepository {
       final charactersResponse = await bangumiApiService.getSubjectCharacters(
         bangumiId,
       );
-      rawCharacters = charactersResponse.data is List
-          ? charactersResponse.data as List
-          : const [];
+      final data = charactersResponse.data;
+      if (data is List) {
+        rawCharacters = data;
+      } else {
+        // 非列表（错误 envelope / 限流页）不写空列表，否则 hasCharacters
+        // 会误判为“已拉到”，详情页再也补不回来
+        logError(
+          'subject characters payload is not a list: ${data.runtimeType}',
+        );
+      }
     }
 
     final nameJa = rawSubject['name'] as String?;

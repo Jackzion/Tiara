@@ -53,7 +53,9 @@ class AnimeWidget extends ConsumerStatefulWidget {
 }
 
 class _AnimeWidgetState extends ConsumerState<AnimeWidget> {
-  late final String uniqueHeroTag =
+  /// 每次 build 现算：网格悬停会重排卡片，`late final` 缓存会让 Element
+  /// 复用后保留旧 tag，导致 Hero 配对错乱/同 tag 重复。
+  String get uniqueHeroTag =>
       widget.heroTag ??
       'anime-${widget.anime.bangumiId}-${widget.animeType.name}';
 

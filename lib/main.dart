@@ -54,8 +54,8 @@ void main() async {
 
   // 桌面端限制窗口最小尺寸，避免过小导致布局不可用
   if (isDesktop()) {
+    windowManager.setMinimumSize(const Size(700, 600));
     await DesktopWindow.setWindowSize(const Size(700, 600));
-    await DesktopWindow.setMinWindowSize(const Size(700, 600));
   }
 
   // 全局应用系统代理（API 请求与图片加载都走代理）

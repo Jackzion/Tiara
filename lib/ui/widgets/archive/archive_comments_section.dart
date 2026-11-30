@@ -6,42 +6,99 @@ import 'package:movies/ui/widgets/archive/archive_comment_card.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 
 /// 条目短评区块：`06 / COMMENTS`。
-/// 首屏 20 条 + 「加载更多」分页；空态/错误态/骨架就地处理，
-/// 失败保留已加载数据（与详情页 SWR 风格一致）。
-class ArchiveCommentsSection extends ConsumerWidget {
-  const ArchiveCommentsSection({required this.subjectId, super.key});
+/// 每页 20 条，底部用 [ArchivePager] 翻页；空态/错误态/骨架就地处理，
+/// 失败保留当前页数据（与详情页 SWR 风格一致）。
+class ArchiveCommentsSection extends ConsumerStatefulWidget {
+  const ArchiveCommentsSection({
+    required this.subjectId,
+    this.showHeader = true,
+    super.key,
+  });
 
   /// Bangumi 条目 ID
   final int subjectId;
 
+  /// 是否自带 `06 / COMMENTS` 区块头（嵌进页签时关掉）
+  final bool showHeader;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ArchiveCommentsSection> createState() =>
+      _ArchiveCommentsSectionState();
+}
+
+class _ArchiveCommentsSectionState
+    extends ConsumerState<ArchiveCommentsSection> {
+  /// 翻页后滚回短评顶部（分页器在列表底部）
+  final _anchorKey = GlobalKey();
+
+  Future<void> _changePage(int page) async {
+    await ref
+        .read(subjectCommentsControllerProvider(widget.subjectId).notifier)
+        .goToPage(page);
+    await _scrollToAnchor();
+  }
+
+  Future<void> _retry() async {
+    await ref
+        .read(subjectCommentsControllerProvider(widget.subjectId).notifier)
+        .reload();
+    await _scrollToAnchor();
+  }
+
+  Future<void> _scrollToAnchor() async {
+    final anchor = _anchorKey.currentContext;
+    if (anchor == null) return;
+    await Scrollable.ensureVisible(
+      anchor,
+      alignment: 0.18,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final commentsAsync = ref.watch(
-      subjectCommentsControllerProvider(subjectId),
+      subjectCommentsControllerProvider(widget.subjectId),
     );
     // Riverpod 3 对 build 失败自动重试，期间是 AsyncLoading(error:, retrying:)，
     // `when(error:)` 不会触发——所以显式分支：有旧数据显示旧数据（SWR），
     // 无旧数据且有错误 → 错误态，其余 → 骨架。
     final loaded = commentsAsync.value;
     if (loaded != null) {
-      return _CommentsBody(subjectId: subjectId, state: loaded);
+      return _CommentsBody(
+        key: _anchorKey,
+        state: loaded,
+        showHeader: widget.showHeader,
+        onPageChanged: _changePage,
+        onRetry: _retry,
+      );
     }
     if (commentsAsync.hasError) {
       return _CommentsError(
+        showHeader: widget.showHeader,
         onRetry: () =>
-            ref.invalidate(subjectCommentsControllerProvider(subjectId)),
+            ref.invalidate(subjectCommentsControllerProvider(widget.subjectId)),
       );
     }
-    return const _CommentsSkeleton();
+    return _CommentsSkeleton(showHeader: widget.showHeader);
   }
 }
 
 /// 已加载数据的区块主体。
 class _CommentsBody extends StatelessWidget {
-  const _CommentsBody({required this.subjectId, required this.state});
+  const _CommentsBody({
+    super.key,
+    required this.state,
+    required this.showHeader,
+    required this.onPageChanged,
+    required this.onRetry,
+  });
 
-  final int subjectId;
   final SubjectCommentsState state;
+  final bool showHeader;
+  final ValueChanged<int> onPageChanged;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -50,14 +107,16 @@ class _CommentsBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ArchiveSection(
-          title: '短评',
-          code: '06 / COMMENTS',
-          trailing: state.total > 0
-              ? ArchiveCode('${state.total} ENTRIES')
-              : null,
-        ),
-        const SizedBox(height: 10),
+        if (showHeader) ...[
+          ArchiveSection(
+            title: '短评',
+            code: '06 / COMMENTS',
+            trailing: state.total > 0
+                ? ArchiveCode('${state.total} ENTRIES')
+                : null,
+          ),
+          const SizedBox(height: 10),
+        ],
         if (state.items.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
@@ -76,57 +135,44 @@ class _CommentsBody extends StatelessWidget {
             ArchiveCommentCard(comment: comment),
           ],
 
-        // ── 分页脚：加载中 / 失败重试 / 加载更多 / 结束 ────────
-        if (state.items.isNotEmpty) ...[
-          const SizedBox(height: 6),
+        // ── 翻页状态 ────────────────────────────────────────
+        if (state.loading) ...[
+          const SizedBox(height: 10),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+        if (state.failed) ...[
+          const SizedBox(height: 10),
           Row(
             children: [
-              if (state.loadingMore) ...[
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: tone.muted,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const ArchiveCode('LOADING'),
-              ] else if (state.loadMoreFailed) ...[
-                const ArchiveCode('加载失败', color: ArchivePalette.error),
-                const SizedBox(width: 10),
-                ArchiveTextButton(
-                  onPressed: () => _loadMore(context),
-                  icon: Icons.refresh_rounded,
-                  child: const Text('重试'),
-                ),
-              ] else if (state.hasMore) ...[
-                ArchiveTextButton(
-                  onPressed: () => _loadMore(context),
-                  icon: Icons.expand_more_rounded,
-                  child: const Text('加载更多'),
-                ),
-              ] else ...[
-                ArchiveCode('END / ${state.total}'),
-              ],
+              const ArchiveCode('翻页失败', color: ArchivePalette.error),
+              const SizedBox(width: 10),
+              ArchiveTextButton(
+                onPressed: onRetry,
+                icon: Icons.refresh_rounded,
+                child: const Text('重试'),
+              ),
             ],
+          ),
+        ],
+        if (state.total > 0) ...[
+          const SizedBox(height: 12),
+          ArchivePager(
+            page: state.page,
+            totalPages: state.pageCount,
+            totalEntries: state.total,
+            onPageChanged: onPageChanged,
           ),
         ],
       ],
     );
   }
-
-  void _loadMore(BuildContext context) {
-    final container = ProviderScope.containerOf(context, listen: false);
-    container
-        .read(subjectCommentsControllerProvider(subjectId).notifier)
-        .loadMore();
-  }
 }
 
 /// 首屏骨架：三条占位短评。
 class _CommentsSkeleton extends StatelessWidget {
-  const _CommentsSkeleton();
+  const _CommentsSkeleton({required this.showHeader});
+
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -143,8 +189,10 @@ class _CommentsSkeleton extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const ArchiveSection(title: '短评', code: '06 / COMMENTS'),
-        const SizedBox(height: 10),
+        if (showHeader) ...[
+          const ArchiveSection(title: '短评', code: '06 / COMMENTS'),
+          const SizedBox(height: 10),
+        ],
         for (var i = 0; i < 3; i++) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -179,9 +227,10 @@ class _CommentsSkeleton extends StatelessWidget {
 
 /// 首屏加载失败：就地重试。
 class _CommentsError extends StatelessWidget {
-  const _CommentsError({required this.onRetry});
+  const _CommentsError({required this.onRetry, required this.showHeader});
 
   final VoidCallback onRetry;
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +238,10 @@ class _CommentsError extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const ArchiveSection(title: '短评', code: '06 / COMMENTS'),
+        if (showHeader) ...[
+          const ArchiveSection(title: '短评', code: '06 / COMMENTS'),
+          const SizedBox(height: 10),
+        ],
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Row(
