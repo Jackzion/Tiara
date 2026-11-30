@@ -93,4 +93,10 @@ class BangumiApiService {
     await throttle.wait();
     return dio.get('/v0/subjects/$id/characters');
   }
+
+  /// 获取角色详情（infobox / 简介 / 性别血型生日等 wiki 解析字段）
+  Future<Response> getCharacter(int id) async {
+    await throttle.wait();
+    return dio.get('/v0/characters/$id');
+  }
 }

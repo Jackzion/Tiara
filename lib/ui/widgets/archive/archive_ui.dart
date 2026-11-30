@@ -1133,3 +1133,50 @@ class ArchivePager extends StatelessWidget {
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────
+// 元信息行
+// ─────────────────────────────────────────────────────────
+
+/// 元信息行：等宽标签 + 墨色值。
+/// 详情页左栏、角色弹层资料表共用（label 列固定 64 宽，多行顶对齐）。
+class ArchiveMetaLine extends StatelessWidget {
+  const ArchiveMetaLine({
+    super.key,
+    required this.label,
+    required this.value,
+    this.labelWidth = 64,
+  });
+
+  /// 等宽标签（如「中文名」「血型」）
+  final String label;
+
+  /// 墨色值
+  final String value;
+
+  /// 标签列宽（资料表可按需加宽）
+  final double labelWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: labelWidth,
+          child: Text(
+            label,
+            style: ArchiveType.code.copyWith(color: tone.muted),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: ArchiveType.body.copyWith(fontSize: 13, color: tone.ink),
+          ),
+        ),
+      ],
+    );
+  }
+}

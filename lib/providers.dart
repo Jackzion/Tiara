@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/api/anilist_api_service.dart';
 import 'package:movies/data/api/bangumi_api_service.dart';
+import 'package:movies/data/api/bangumi_next_api_service.dart';
 import 'package:movies/data/api/wenku8_api_service.dart';
 import 'package:movies/data/database/drift/drift_database.dart';
 import 'package:movies/data/database/models/database_interface.dart';
@@ -40,6 +41,11 @@ AppRouter appRouter(Ref ref) => AppRouter();
 /// 提供 BangumiApiService 实例（主数据源）
 @Riverpod(keepAlive: true)
 BangumiApiService bangumiApiService(Ref ref) => BangumiApiService();
+
+/// Bangumi Next API 服务提供者
+/// 提供 BangumiNextApiService 实例（条目短评等 v0 缺失的社区数据）
+@Riverpod(keepAlive: true)
+BangumiNextApiService bangumiNextApiService(Ref ref) => BangumiNextApiService();
 
 /// AniList API 服务提供者
 /// 提供 AniListApiService 实例（补充横幅与 PV）

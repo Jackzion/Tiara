@@ -109,6 +109,62 @@ final class BangumiApiServiceProvider
 
 String _$bangumiApiServiceHash() => r'93c3a4e3b3235725f4f72c078252c733ea30a285';
 
+/// Bangumi Next API 服务提供者
+/// 提供 BangumiNextApiService 实例（条目短评等 v0 缺失的社区数据）
+
+@ProviderFor(bangumiNextApiService)
+final bangumiNextApiServiceProvider = BangumiNextApiServiceProvider._();
+
+/// Bangumi Next API 服务提供者
+/// 提供 BangumiNextApiService 实例（条目短评等 v0 缺失的社区数据）
+
+final class BangumiNextApiServiceProvider
+    extends
+        $FunctionalProvider<
+          BangumiNextApiService,
+          BangumiNextApiService,
+          BangumiNextApiService
+        >
+    with $Provider<BangumiNextApiService> {
+  /// Bangumi Next API 服务提供者
+  /// 提供 BangumiNextApiService 实例（条目短评等 v0 缺失的社区数据）
+  BangumiNextApiServiceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'bangumiNextApiServiceProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$bangumiNextApiServiceHash();
+
+  @$internal
+  @override
+  $ProviderElement<BangumiNextApiService> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  BangumiNextApiService create(Ref ref) {
+    return bangumiNextApiService(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(BangumiNextApiService value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BangumiNextApiService>(value),
+    );
+  }
+}
+
+String _$bangumiNextApiServiceHash() =>
+    r'681fc0c72ffc2b9e433358580ae1be9dfdd068d4';
+
 /// AniList API 服务提供者
 /// 提供 AniListApiService 实例（补充横幅与 PV）
 

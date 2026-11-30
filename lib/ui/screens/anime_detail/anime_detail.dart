@@ -22,6 +22,8 @@ import 'package:movies/ui/screens/comic_source_sheet/comic_source_sheet.dart';
 import 'package:movies/ui/screens/novel_source_sheet/novel_source_sheet.dart';
 import 'package:movies/ui/screens/source_sheet/source_sheet.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
+import 'package:movies/ui/widgets/archive/archive_character_sheet.dart';
+import 'package:movies/ui/widgets/archive/archive_comments_section.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 import 'package:movies/ui/widgets/horiz_cast.dart';
 import 'package:movies/ui/widgets/net_error_view.dart';
@@ -198,8 +200,19 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
                       const SizedBox(height: 36),
                       const ArchiveSection(title: '演职员', code: '05 / CAST'),
                       const SizedBox(height: 14),
-                      HorizontalCast(characters: characters),
+                      HorizontalCast(
+                        characters: characters,
+                        // 点击角色卡 → 底部弹出角色详情（懒加载 /v0/characters/{id}）
+                        onCharacterTap: (character) =>
+                            showArchiveCharacterSheet(
+                              context,
+                              character: character,
+                            ),
+                      ),
                     ],
+                    // 短评区（Next API 分页）；与演职员无关，恒定展示
+                    const SizedBox(height: 36),
+                    ArchiveCommentsSection(subjectId: widget.animeId),
                   ]),
                 ),
               ),
@@ -354,17 +367,17 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _MetaLine(label: '中文名', value: details.displayTitle),
+              ArchiveMetaLine(label: '中文名', value: details.displayTitle),
               if (details.episodes != null) ...[
                 const SizedBox(height: 8),
-                _MetaLine(
+                ArchiveMetaLine(
                   label: details.chapterCountLabel!,
                   value: '${details.chapterCount!}',
                 ),
               ],
               if (details.members != null) ...[
                 const SizedBox(height: 8),
-                _MetaLine(
+                ArchiveMetaLine(
                   label: '收藏数',
                   value: _compactNumber(details.members!),
                 ),
@@ -603,36 +616,5 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
     );
     if (!mounted) return;
     ref.invalidate(animeResumeProvider(widget.animeId));
-  }
-}
-
-/// 元信息行：等宽标签 + 墨色值。
-class _MetaLine extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _MetaLine({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = ArchiveTone.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 64,
-          child: Text(
-            label,
-            style: ArchiveType.code.copyWith(color: tone.muted),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: ArchiveType.body.copyWith(fontSize: 13, color: tone.ink),
-          ),
-        ),
-      ],
-    );
   }
 }
