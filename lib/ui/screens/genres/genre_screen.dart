@@ -9,6 +9,7 @@ import 'package:movies/state/search_state.dart';
 import 'package:movies/ui/screens/genres/genre_search_row.dart';
 import 'package:movies/ui/screens/genres/genre_section.dart';
 import 'package:movies/ui/theme/theme.dart';
+import 'package:movies/ui/widgets/archive/archive_focus_pager.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 import 'package:movies/ui/widgets/vert_anime_list.dart';
@@ -168,16 +169,6 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                         height: 1,
                         thickness: ArchiveGeometry.dividerWidth,
                         color: tone.hairline,
-                      ),
-                      const SizedBox(height: 8),
-                      ArchivePager(
-                        page: pageState.page,
-                        totalPages: (pageState.total / 10).ceil(),
-                        onPageChanged: (int page){
-                          ref
-                              .read(genreControllerProvider.notifier)
-                              .setPage(page);
-                        },
                       ),
                     ],
                   ),
@@ -362,16 +353,30 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
         ),
       );
     }
-    return CustomScrollView(
-      slivers: [
-        VerticalAnimeList(
-          animes: animes,
-          onAnimeTap: (animeId, heroTag) {
-            context.router.push(
-              AnimeDetailRoute(animeId: animeId, heroTag: heroTag),
-            );
+    return Column(
+      children: [
+        Expanded(
+          child: CustomScrollView(
+            slivers: [
+              VerticalAnimeList(
+                animes: animes,
+                onAnimeTap: (animeId, heroTag) {
+                  context.router.push(
+                    AnimeDetailRoute(animeId: animeId, heroTag: heroTag),
+                  );
+                },
+                viewMode: _viewMode,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8), // 可选：增加一点顶部间距
+        ArchiveFocusPager(
+          page: pageState.page,
+          totalPages: (pageState.total / 10).ceil(),
+          onPageChanged: (int page) {
+            ref.read(genreControllerProvider.notifier).setPage(page);
           },
-          viewMode: _viewMode,
         ),
       ],
     );

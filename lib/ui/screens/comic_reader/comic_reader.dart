@@ -10,6 +10,7 @@ import 'package:movies/router/app_routes.dart';
 import 'package:movies/services/commic/commic_image_loader.dart';
 import 'package:movies/state/comic_reader_controller.dart';
 import 'package:movies/ui/theme/theme.dart';
+import 'package:movies/ui/widgets/archive/archive_focus_pager.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 
 /// 图片适配模式：整页（默认，完整可见）/ 宽适应（铺满宽度，可捏合缩小看全貌）
@@ -216,6 +217,11 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
                   pageLabel: _pageLabel(state),
                   fitMode: _fitMode,
                   onFitToggle: _toggleFitMode,
+                  pageCount: state?.pages.length ?? 0,
+                  currentPage: state == null || state.pages.isEmpty
+                      ? 0
+                      : _currentPage.clamp(0, state.pages.length - 1),
+                  onPageChanged: _goToPage,
                 ),
               ),
             ),
@@ -345,19 +351,30 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// 底部：进度条 + 适配模式切换
+/// 底部：页码聚焦分页 + 进度条 + 适配模式切换
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.progress,
     required this.pageLabel,
     required this.fitMode,
     required this.onFitToggle,
+    required this.pageCount,
+    required this.currentPage,
+    required this.onPageChanged,
   });
 
   final double? progress;
   final String pageLabel;
   final ComicFitMode fitMode;
   final VoidCallback onFitToggle;
+
+  /// 本章图片页数（不含末尾「下一章」页）
+  final int pageCount;
+
+  /// 当前图片页（0 起，已钳到图片页范围）
+  final int currentPage;
+
+  final ValueChanged<int> onPageChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -368,6 +385,16 @@ class _BottomBar extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // 页码聚焦分页：在当前页附近平滑缩放，翻页整条滑移
+            if (pageCount > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+                child: ArchiveFocusPager(
+                  page: currentPage,
+                  totalPages: pageCount,
+                  onPageChanged: onPageChanged,
+                ),
+              ),
             LinearProgressIndicator(
               value: progress,
               minHeight: 2,

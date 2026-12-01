@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/api/anilist_api_service.dart';
 import 'package:movies/data/api/bangumi_api_service.dart';
@@ -37,6 +38,10 @@ class AnimeCacheRepository {
   static const _cleanupKey = 'subjectCacheCleanedOn';
 
   final Map<int, Future<DetailSnapshot>> _inflight = {};
+
+  /// 列表卡片补全请求去重。与 [_inflight] 分开：卡片的轻量快照没有角色列表，
+  /// 详情页不能复用它，否则演职员区会空着。
+  final Map<int, Future<DetailSnapshot>> _extrasInflight = {};
 
   bool isStale(DateTime fetchedAt, {DateTime? now}) =>
       (now ?? DateTime.now()).difference(fetchedAt) > ttl;
@@ -160,23 +165,43 @@ class AnimeCacheRepository {
   /// 未命中时只取「条目 + AniList 补充」，**不拉角色列表**；这样详情页会因为
   /// `hasCharacters == false` 补一次后台刷新，而首页不会为 12 张卡打 36 个请求。
   Future<void> ensureExtras(Anime anime) async {
-    var snapshot = await read(anime.bangumiId);
-    snapshot ??= await _fetchAndStore(
-      anime.bangumiId,
-      withCharacters: false,
-    );
+    try {
+      var snapshot = await read(anime.bangumiId);
+      snapshot ??= await _extrasInflight.putIfAbsent(
+        anime.bangumiId,
+        () => _fetchAndStore(
+          anime.bangumiId,
+          withCharacters: false,
+        ).whenComplete(() => _extrasInflight.remove(anime.bangumiId)),
+      );
 
-    final banner = snapshot.extras.bannerImage;
-    if (banner != null && banner.isNotEmpty) {
-      anime.bannerImage = banner;
-    }
-    final synopsis = snapshot.details?.synopsis;
-    if (synopsis != null &&
-        synopsis.isNotEmpty &&
-        (anime.synopsis == null || anime.synopsis!.isEmpty)) {
-      anime.synopsis = synopsis;
+      final banner = snapshot.extras.bannerImage;
+      if (banner != null && banner.isNotEmpty) {
+        anime.bannerImage = banner;
+      }
+      final synopsis = snapshot.details?.synopsis;
+      if (synopsis != null &&
+          synopsis.isNotEmpty &&
+          (anime.synopsis == null || anime.synopsis!.isEmpty)) {
+        anime.synopsis = synopsis;
+      }
+    } on DioException catch (e) {
+      if (_isTransient(e)) {
+        // 超时/断连是列表补全的常见噪声，卡片无横幅也能用，记一条普通日志即可
+        logMessage('ensureExtras(${anime.bangumiId}) 网络超时，已跳过');
+      } else {
+        logError('ensureExtras(${anime.bangumiId}) failed: $e');
+      }
+    } catch (e) {
+      logError('ensureExtras(${anime.bangumiId}) skipped: $e');
     }
   }
+
+  /// 可忽略的网络类错误（超时 / 连接失败）
+  static bool _isTransient(DioException e) =>
+      e.type == DioExceptionType.receiveTimeout ||
+      e.type == DioExceptionType.connectionTimeout ||
+      e.type == DioExceptionType.connectionError;
 
   /// 每天最多跑一次：
   /// 1) 删掉「刚满 7 天」那一天的窗口（滚动窗口，不是一周全清）

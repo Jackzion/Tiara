@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:movies/state/subject_comments_controller.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_comment_card.dart';
+import 'package:movies/ui/widgets/archive/archive_focus_pager.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 
 /// 条目短评区块：`06 / COMMENTS`。
-/// 每页 20 条，底部用 [ArchivePager] 翻页；空态/错误态/骨架就地处理，
+/// 每页 20 条，底部用 [ArchiveFocusPager] 翻页；空态/错误态/骨架就地处理，
 /// 失败保留当前页数据（与详情页 SWR 风格一致）。
 class ArchiveCommentsSection extends ConsumerStatefulWidget {
   const ArchiveCommentsSection({
@@ -156,7 +157,7 @@ class _CommentsBody extends StatelessWidget {
         ],
         if (state.total > 0) ...[
           const SizedBox(height: 12),
-          ArchivePager(
+          ArchiveFocusPager(
             page: state.page,
             totalPages: state.pageCount,
             totalEntries: state.total,
