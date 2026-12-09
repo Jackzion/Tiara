@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:movies/utils/system_proxy.dart';
+import 'package:movies/utils/dual_path_fetch.dart';
 
 /// wenku8 图片防盗链头（协议调研 §4）。
 Map<String, String>? wenku8ImageHeaders(String url) {
@@ -70,41 +69,15 @@ class ResilientNetworkImage extends ImageProvider<ResilientNetworkImage> {
     return ImageInfo(image: frame.image, scale: scale);
   }
 
-  /// ① 系统代理路径 → ② 直连；两路都失败抛最后一次错误
-  Future<Uint8List> fetchWithFallback() async {
-    Object? lastError;
-    StackTrace? lastStack;
-    for (final viaProxy in const [true, false]) {
-      try {
-        return await _fetchOne(viaProxy: viaProxy);
-      } catch (e, st) {
-        lastError = e;
-        lastStack = st;
-      }
-    }
-    Error.throwWithStackTrace(lastError!, lastStack!);
-  }
-
-  Future<Uint8List> _fetchOne({required bool viaProxy}) async {
-    final uri = Uri.parse(url);
-    final client = HttpClient();
-    client.findProxy = (_) => viaProxy ? SystemProxy.findProxyRule() : 'DIRECT';
-    try {
-      final req = await client.getUrl(uri).timeout(_attemptTimeout);
-      headers?.forEach(req.headers.set);
-      final res = await req.close().timeout(_attemptTimeout);
-      if (res.statusCode != 200 && res.statusCode != 206) {
-        throw HttpException('HTTP ${res.statusCode}', uri: uri);
-      }
-      final builder = BytesBuilder(copy: false);
-      await for (final chunk in res.timeout(_attemptTimeout)) {
-        builder.add(chunk);
-      }
-      return builder.takeBytes();
-    } finally {
-      client.close(force: true);
-    }
-  }
+  /// ① 系统代理路径 → ② 直连；两路都失败抛最后一次错误。
+  ///
+  /// 具体实现抽到 `utils/dual_path_fetch.dart`：图片保存服务也要复用
+  /// 同一套双路策略，不能反向依赖 UI 层的 ImageProvider。
+  Future<Uint8List> fetchWithFallback() => fetchBytesDualPath(
+    url,
+    headers: headers,
+    attemptTimeout: _attemptTimeout,
+  );
 
   @override
   bool operator ==(Object other) =>
