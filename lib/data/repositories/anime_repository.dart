@@ -2,7 +2,6 @@ import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/api/anilist_api_service.dart';
 import 'package:movies/data/api/bangumi_api_service.dart';
 import 'package:movies/data/models/anime.dart';
-import 'package:movies/data/models/anime_details.dart';
 import 'package:movies/data/models/genre.dart';
 import 'package:movies/data/parsing/search_result_parser.dart';
 import 'package:movies/data/repositories/anime_cache_repository.dart';
@@ -216,38 +215,6 @@ class AnimeRepository {
   /// 确保动漫的补充数据已加载（横幅 / 简介）
   /// 走 AnimeCacheRepository：命中 subject_cache 时零网络
   Future<void> ensureExtras(Anime anime) => cache.ensureExtras(anime);
-
-  /// 获取动漫详情
-  Future<AnimeDetails?> getAnimeDetails(int animeId) async {
-    try {
-      final subject = await _getSubject(animeId);
-      if (subject == null) {
-        return null;
-      }
-      final details = AnimeDetails.fromBangumi(subject);
-      return details;
-    } catch (e) {
-      logError('Error loading anime details: $e');
-      return null;
-    }
-  }
-
-  /// 获取条目详情（带缓存，供详情页与 PV 共用）
-  Future<Map<String, dynamic>?> _getSubject(int animeId) async {
-    try {
-      final response = await bangumiApiService.getSubject(animeId);
-      if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
-        final subject = response.data as Map<String, dynamic>;
-        return subject;
-      }
-      logError('Failed to load anime subject: ${response.statusCode}');
-      return null;
-    } catch (e) {
-      logError('Error loading anime subject: $e');
-      return null;
-    }
-  }
-
 }
 
 /// 搜索条目结果

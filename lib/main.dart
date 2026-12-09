@@ -81,12 +81,19 @@ class MainApp extends ConsumerStatefulWidget {
 
 class _MainAppState extends ConsumerState<MainApp> {
   @override
-  Widget build(BuildContext context) {
-    final router = ref.watch(appRouterProvider);
-    // 首帧定格后异步触发一次 fetch commic rule
+  void initState() {
+    super.initState();
+    // 首帧定格后异步同步漫画图源规则，**只做一次**。
+    // 放在 initState 而不是 build：build 会因路由/主题变化重跑，每次都会把
+    // 33 个规则文件 stat 一遍，必要时还会重复下载。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(RuleCatalogService().syncOnStartup());
     });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
       routerConfig: router.config(),

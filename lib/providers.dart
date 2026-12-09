@@ -80,10 +80,8 @@ AnimeRepository animeRepository(Ref ref) => AnimeRepository(
 
 /// 收藏仓库提供者（收藏 CRUD + 内存缓存）
 @Riverpod(keepAlive: true)
-FavoriteRepository favoriteRepository(Ref ref) => FavoriteRepository(
-  database: ref.read(driftDatabaseProvider),
-  animeRepository: ref.read(animeRepositoryProvider),
-);
+FavoriteRepository favoriteRepository(Ref ref) =>
+    FavoriteRepository(database: ref.read(driftDatabaseProvider));
 
 /// 书库仓库（收藏 + 续看指针；与 FavoriteRepository 共用同一张 library_entry）
 @Riverpod(keepAlive: true)

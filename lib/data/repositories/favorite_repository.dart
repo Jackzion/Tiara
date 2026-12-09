@@ -1,18 +1,12 @@
 import 'package:movies/data/database/models/database_interface.dart';
 import 'package:movies/data/database/models/database_models.dart';
 import 'package:movies/data/models/anime.dart';
-import 'package:movies/data/models/anime_details.dart';
-import 'package:movies/data/repositories/anime_repository.dart';
 
 /// 收藏仓库：收藏 CRUD + 内存缓存（供同步 isFavorite 使用）
 class FavoriteRepository {
-  FavoriteRepository({
-    required this.database,
-    required this.animeRepository,
-  });
+  FavoriteRepository({required this.database});
 
   final IDatabase database;
-  final AnimeRepository animeRepository;
 
   /// 收藏内存缓存
   List<DBFavorite> _favorites = [];
@@ -34,23 +28,6 @@ class FavoriteRepository {
   /// 读取全部收藏
   Future<List<DBFavorite>> getFavorites() async {
     return database.getFavorites();
-  }
-
-  /// 保存收藏（全量字段，重启后无需再请求）
-  Future saveFavorite(AnimeDetails details) async {
-    await database.saveFavorite(
-      DBFavorite(
-        id: details.bangumiId,
-        animeId: details.bangumiId,
-        posterPath: details.image,
-        favorite: true,
-        popularity: details.score ?? 0,
-        releaseDate: DateTime(details.year ?? DateTime.now().year),
-        title: details.displayTitle,
-        overview: details.synopsis ?? '',
-      ),
-    );
-    await _reloadFavorites();
   }
 
   /// 按行 ID 移除收藏
@@ -75,24 +52,19 @@ class FavoriteRepository {
       await _reloadFavorites();
       return;
     }
-    // 如果未收藏，添加, 并刷新内存缓存
-    final details = await animeRepository.getAnimeDetails(anime.bangumiId);
-    if (details != null) {
-      await saveFavorite(details);
-    } else {
-      await database.saveFavorite(
-        DBFavorite(
-          id: anime.animeId,
-          animeId: anime.animeId,
-          posterPath: anime.image,
-          favorite: true,
-          popularity: anime.score ?? 0,
-          releaseDate: anime.aired ?? DateTime.now(),
-          title: anime.title ?? '',
-          overview: anime.synopsis ?? '',
-        ),
-      );
-    }
+    // 如果未收藏，添加：卡片上已有标题/海报/评分/年份，收藏表也只存这些，
+    await database.saveFavorite(
+      DBFavorite(
+        id: anime.animeId,
+        animeId: anime.animeId,
+        posterPath: anime.image,
+        favorite: true,
+        popularity: anime.score ?? 0,
+        releaseDate: anime.aired ?? DateTime.now(),
+        title: anime.title ?? '',
+        overview: anime.synopsis ?? '',
+      ),
+    );
     await _reloadFavorites();
   }
 }

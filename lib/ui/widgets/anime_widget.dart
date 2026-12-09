@@ -59,9 +59,27 @@ class _AnimeWidgetState extends ConsumerState<AnimeWidget> {
       widget.heroTag ??
       'anime-${widget.anime.bangumiId}-${widget.animeType.name}';
 
+  /// 横幅/简介只在「悬停展开」的大卡里才显示；平铺态补全等于白打两个请求
+  /// （条目 + AniList），首页 4 横栏 ×12 卡就是几十个请求。
+  bool _extrasRequested = false;
+
   @override
   void initState() {
     super.initState();
+    // 首帧就是展开态（少见）时才立刻补
+    if (widget.expanded) _ensureExtras();
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimeWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.expanded && !oldWidget.expanded) _ensureExtras();
+  }
+
+  /// 悬停展开时才补横幅/简介；命中缓存时零网络，重复调用由 [_extrasRequested] 挡住
+  void _ensureExtras() {
+    if (_extrasRequested) return;
+    _extrasRequested = true;
     ref.read(animeRepositoryProvider).ensureExtras(widget.anime).then((_) {
       if (mounted) {
         setState(() {});
