@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/api/request_throttle.dart';
+import 'package:movies/data/api/retry_interceptor.dart';
 import 'package:movies/data/api/timing_interceptor.dart';
 import 'package:movies/state/genre_controller.dart';
 
@@ -31,6 +32,8 @@ class BangumiApiService {
 
     // 计时拦截器：所有请求自动打印耗时
     dio.interceptors.add(TimingInterceptor(tag: 'Bangumi'));
+    // 5xx / 连接类错误退避重试 2 次（4xx、429 不重试）
+    dio.interceptors.add(RetryInterceptor(dio));
   }
 
   /// 获取每周放送日历（按星期分组的动画条目）
