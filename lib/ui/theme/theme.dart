@@ -7,15 +7,10 @@ export 'archive_tokens.dart';
 /// 换成纸/墨体系。新代码请优先用 [ArchiveType] 与 Theme 的 textTheme。
 const roboto = TextStyle(color: ArchivePalette.ink);
 
-final largeTitle = ArchiveType.display.copyWith(color: ArchivePalette.ink);
 final heading1 = ArchiveType.section.copyWith(color: ArchivePalette.ink);
 final heading2 = ArchiveType.title.copyWith(color: ArchivePalette.ink);
 final body1Regular = ArchiveType.bodyRegular.copyWith(
   color: ArchivePalette.ink,
-);
-final body1Bold = ArchiveType.bodyRegular.copyWith(
-  color: ArchivePalette.ink,
-  fontWeight: FontWeight.w700,
 );
 final body2Regular = ArchiveType.body.copyWith(
   color: ArchivePalette.ink,
@@ -26,21 +21,10 @@ final body2Bold = ArchiveType.body.copyWith(
   fontWeight: FontWeight.w700,
 );
 final body3Regular = ArchiveType.meta.copyWith(color: ArchivePalette.muted);
-final body3Bold = ArchiveType.meta.copyWith(
-  color: ArchivePalette.ink,
-  fontWeight: FontWeight.w700,
-);
-final caption = ArchiveType.micro.copyWith(color: ArchivePalette.muted);
-final verySmallText = ArchiveType.micro.copyWith(
-  fontSize: 10,
-  color: ArchivePalette.muted,
-);
 
 // ── 旧配色名 → 纸与档案（保留名字，值全部换掉） ────────────
 const screenBackground = ArchivePalette.background; // 页面底
 const searchBarBackground = ArchivePalette.surface; // 面板/弹层底
-const surfaceBar = ArchivePalette.surface; // 顶栏/抽屉
-const primaryButton = ArchivePalette.ink; // 主操作 = 墨
 const accentAmber = ArchivePalette.ink; // 强调 = 墨（不再是琥珀）
 const accentAmberLight = ArchivePalette.inkSoft;
 const accentAmberDeep = ArchivePalette.ink;
