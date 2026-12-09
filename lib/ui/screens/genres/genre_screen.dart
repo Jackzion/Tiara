@@ -102,28 +102,33 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                       addVerticalSpace(14),
                       _buildFilterBar(pageState),
                       addVerticalSpace(16),
-                      // 结果计数 + 发丝线，代替原来的空白隔断
-                      Row(
-                        children: [
-                          ArchiveCode(
-                            '${animes.length.toString().padLeft(3, '0')} ENTRIES',
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Divider(
-                              height: 1,
-                              thickness: ArchiveGeometry.dividerWidth,
-                              color: tone.hairline,
+                      // 结果计数 + 发丝线；not ready 时换成不确定进度条（不断滑动）
+                      pageState.isLoading
+                          ? const SizedBox(
+                              height: 2,
+                              child: LinearProgressIndicator(minHeight: 2),
+                            )
+                          : Row(
+                              children: [
+                                ArchiveCode(
+                                  '${animes.length.toString().padLeft(3, '0')} ENTRIES',
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Divider(
+                                    height: 1,
+                                    thickness: ArchiveGeometry.dividerWidth,
+                                    color: tone.hairline,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                SizedBox(
+                                  width: 3,
+                                  height: 3,
+                                  child: ColoredBox(color: tone.ink),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(width: 5),
-                          SizedBox(
-                            width: 3,
-                            height: 3,
-                            child: ColoredBox(color: tone.ink),
-                          ),
-                        ],
-                      ),
                       addVerticalSpace(12),
                       Expanded(
                         child: Row(

@@ -43,6 +43,7 @@ class GenrePageState {
     this.typeFilter = SubjectTypeFilter.all,
     this.page = 1,
     this.total = 0,
+    this.isLoading = false
   });
 
   /// 类型 chip 状态列表
@@ -73,6 +74,9 @@ class GenrePageState {
   final int page;
   final int total;
 
+  /// isLoading ? 
+  final bool isLoading;
+
   GenrePageState copyWith({
     List<GenreState>? genreStates,
     List<Anime>? currentAnimeList,
@@ -82,6 +86,7 @@ class GenrePageState {
     SubjectTypeFilter? typeFilter,
     int? page,
     int? total,
+    bool? isLoading
   }) {
     return GenrePageState(
       genreStates: genreStates ?? this.genreStates,
@@ -92,6 +97,7 @@ class GenrePageState {
       typeFilter: typeFilter ?? this.typeFilter,
       page: page ?? this.page,
       total: total ?? this.total,
+      isLoading: isLoading ?? this.isLoading,
     );
   }
 }
@@ -219,11 +225,10 @@ class GenreController extends _$GenreController {
   }
 
   /// 按当前 keyword + 已选 chip + 外部 tag 搜索并刷新结果
-  /// 关键字与 tags 都为空时返回 false（不打请求、不清列表）
   Future<bool> search() async {
-    final pageState = state.value!;
-    final query = pageState.keyword.trim();
-    final page = pageState.page;
+    final requestState = state.value!;
+    final query = requestState.keyword.trim();
+    final page = requestState.page;
     final selectedTags = <String>[];
 
     void addTag(String tag) {
@@ -233,16 +238,24 @@ class GenreController extends _$GenreController {
     }
 
     // append selectedTags from genreStates
-    for (final name in pageState.selectedNames()) {
+    for (final name in requestState.selectedNames()) {
       addTag(name);
     }
     // append externalTags from pageState
-    for (final tag in pageState.externalTags) {
+    for (final tag in requestState.externalTags) {
       addTag(tag);
     }
     if (query.isEmpty && selectedTags.isEmpty) {
+      // 空条件不打请求；但要把可能残留的加载态收掉，否则进度条会一直滑
+      if (requestState.isLoading) {
+        state = AsyncData(requestState.copyWith(isLoading: false));
+      }
       return false;
     }
+
+    // 进入加载态：UI 显示不确定进度条（不断滑动），旧结果继续留在屏幕上
+    state = AsyncData(requestState.copyWith(isLoading: true));
+
     // 搜索动漫
     final searchResult = await ref
         .read(animeRepositoryProvider)
@@ -250,15 +263,18 @@ class GenreController extends _$GenreController {
           query,
           page,
           selectedTags.isEmpty ? null : selectedTags,
-          typeFilter: pageState.typeFilter,
+          typeFilter: requestState.typeFilter,
         );
     if (!ref.mounted) {
       return true;
     }
+    // 用请求前的快照会把那些改动覆盖掉
+    final latest = state.value ?? requestState;
     state = AsyncData(
-      pageState.copyWith(
+      latest.copyWith(
         currentAnimeList: searchResult?.animeList ?? const [],
         total: searchResult?.total ?? 0,
+        isLoading: false,
       ),
     );
     return true;
