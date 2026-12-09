@@ -8,10 +8,12 @@ import 'package:movies/data/models/comic_source.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/router/app_routes.dart';
 import 'package:movies/services/commic/commic_image_loader.dart';
+import 'package:movies/services/image_saver/image_saver.dart';
 import 'package:movies/state/comic_reader_controller.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/archive/archive_focus_pager.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
+import 'package:movies/ui/widgets/reader/save_image_button.dart';
 
 /// 图片适配模式：整页（默认，完整可见）/ 宽适应（铺满宽度，可捏合缩小看全貌）
 enum ComicFitMode {
@@ -70,6 +72,9 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
   /// 当前是否缩放中（缩放时侧边点击不翻页，避免误触）
   bool _zoomed = false;
 
+  /// 页面 hover 热区：只驱动「保存图片」按钮显隐，不触发整页 rebuild
+  final ValueNotifier<bool> _pageHover = ValueNotifier<bool>(false);
+
   /// 图片适配模式（Prefs 持久化）
   ComicFitMode _fitMode = ComicFitMode.contain;
 
@@ -106,6 +111,7 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
   @override
   void dispose() {
     _pageController.dispose();
+    _pageHover.dispose();
     super.dispose();
   }
 
@@ -250,48 +256,128 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
     }
     final hasNext = state.nextEpId != null;
     final loader = ref.read(comicImageLoaderProvider);
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTapUp: (details) => _onTap(details, state),
-      child: PageView.builder(
-        controller: _pageController,
-        itemCount: state.pages.length + (hasNext ? 1 : 0),
-        onPageChanged: (index) {
-          setState(() => _currentPage = index);
-          _notifyVisible(index.clamp(0, state.pages.length - 1));
-        },
-        itemBuilder: (context, index) {
-          // 末位：「下一章」页
-          if (index >= state.pages.length) {
-            return _NextChapterPage(
-              title: state.nextEpTitle ?? '',
-              onTap: () => context.router.replace(
-                ComicReaderRoute(
-                  sourceKey: widget.sourceKey,
-                  comicId: widget.comicId,
-                  epId: state.nextEpId!,
-                  title: '',
-                  epTitle: state.nextEpTitle ?? '',
+    // 保存按钮只作用于「图片页」；当前页是末位「下一章」时不显示
+    final showSave = state.pages.isNotEmpty && _currentPage < state.pages.length;
+    final saveIndex = _currentPage.clamp(0, state.pages.length - 1);
+
+    return MouseRegion(
+      onEnter: (_) => _pageHover.value = true,
+      onExit: (_) => _pageHover.value = false,
+      child: Stack(
+        children: [
+          // 翻页/切工具栏的手势只包住 PageView：保存按钮是**兄弟节点**，
+          // 不和翻页手势抢竞技场（点按钮不可能翻页）
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTapUp: (details) => _onTap(details, state),
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: state.pages.length + (hasNext ? 1 : 0),
+                onPageChanged: (index) {
+                  setState(() => _currentPage = index);
+                  _notifyVisible(index.clamp(0, state.pages.length - 1));
+                },
+                itemBuilder: (context, index) {
+                  // 末位：「下一章」页
+                  if (index >= state.pages.length) {
+                    return _NextChapterPage(
+                      title: state.nextEpTitle ?? '',
+                      onTap: () => context.router.replace(
+                        ComicReaderRoute(
+                          sourceKey: widget.sourceKey,
+                          comicId: widget.comicId,
+                          epId: state.nextEpId!,
+                          title: '',
+                          epTitle: state.nextEpTitle ?? '',
+                        ),
+                      ),
+                    );
+                  }
+                  return _ComicPageView(
+                    key: ValueKey(state.pages[index].imageKey),
+                    page: state.pages[index],
+                    loader: loader,
+                    sourceKey: widget.sourceKey,
+                    comicId: widget.comicId,
+                    epId: widget.epId,
+                    fitMode: _fitMode,
+                    onVisible: () => _notifyVisible(index),
+                    onZoomChanged: (zoomed) {
+                      if (_zoomed != zoomed) setState(() => _zoomed = zoomed);
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+          if (showSave)
+            // 竖直居中贴右侧：避开顶部栏与底部进度条（两者都在上层 Stack 里）
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 12,
+              child: Center(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _pageHover,
+                  builder: (context, hovered, _) => IgnorePointer(
+                    ignoring: !hovered,
+                    child: AnimatedOpacity(
+                      opacity: hovered ? 1 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      curve: Curves.easeOut,
+                      child: SaveImageButton(
+                        task: () => _savePage(state, saveIndex, loader),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            );
-          }
-          return _ComicPageView(
-            key: ValueKey(state.pages[index].imageKey),
-            page: state.pages[index],
-            loader: loader,
-            sourceKey: widget.sourceKey,
-            comicId: widget.comicId,
-            epId: widget.epId,
-            fitMode: _fitMode,
-            onVisible: () => _notifyVisible(index),
-            onZoomChanged: (zoomed) {
-              if (_zoomed != zoomed) setState(() => _zoomed = zoomed);
-            },
-          );
-        },
+            ),
+        ],
       ),
     );
+  }
+
+  /// 保存当前页：漫画页本来就在本地缓存里，这里复制进图库。
+  Future<SaveResult> _savePage(
+    ComicReaderState state,
+    int index,
+    ComicImageLoader loader,
+  ) async {
+    final page = state.pages[index];
+    try {
+      final file = await loader.ensure(
+        page,
+        sourceKey: widget.sourceKey,
+        comicId: widget.comicId,
+        epId: widget.epId,
+      );
+      // await 一次：让 catch 真正覆盖保存过程中的异步异常
+      return await ImageSaver.instance.saveFile(
+        file,
+        saveName: _pageSaveName(state, index),
+        folders: ['comic', _titleFolder()],
+      );
+    } catch (e) {
+      return SaveResult.failed(SaveFailure.sourceMissing, '$e');
+    }
+  }
+
+  /// 图库目录：只按作品名建一层（不逐话建目录，话名留在文件名里）
+  String _titleFolder() =>
+      widget.title.isNotEmpty ? widget.title : widget.comicId;
+
+  /// 落盘文件名：`<漫画名>_<话名>_p003`
+  String _pageSaveName(ComicReaderState state, int index) {
+    final title = widget.title.isNotEmpty ? widget.title : widget.comicId;
+    final chapter = state.chapterTitle.isNotEmpty
+        ? state.chapterTitle
+        : widget.epTitle;
+    final pageNo = (index + 1).toString().padLeft(3, '0');
+    return chapter.isEmpty
+        ? '${title}_p$pageNo'
+        : '${title}_${chapter}_p$pageNo';
   }
 
   /// 点击区域：左 1/3 上一页、右 1/3 下一页、中央切换顶/底栏

@@ -16,6 +16,7 @@ import 'package:movies/ui/screens/novel_reader/novel_paged_view.dart';
 import 'package:movies/ui/screens/novel_reader/novel_reader_sidebar.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
+import 'package:movies/ui/widgets/reader/downloadable_image.dart';
 import 'package:movies/ui/widgets/resilient_network_image.dart';
 import 'package:movies/utils/prefs.dart';
 
@@ -608,6 +609,8 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
         initialParagraph: _anchorParagraph,
         initialOffset: _seekOffset,
         highlights: _highlights,
+        saveFolder: state.bookTitle,
+        saveNamePrefix: '${state.bookTitle}_${state.chapterTitle}',
         onPageChanged: _onPaged,
         onTapCenter: () => setState(() => _showChrome = !_showChrome),
       );
@@ -649,7 +652,13 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
               child: imageUrl != null
                   ? SizedBox(
                       height: MediaQuery.of(context).size.height - 64 - 88,
-                      child: _ParagraphImage(url: imageUrl),
+                      child: _ParagraphImage(
+                        url: imageUrl,
+                        saveName:
+                            '${state.bookTitle}_${state.chapterTitle}_img${index + 1}',
+                        // 目录只按书名一层（不逐章建目录，章名留在文件名里）
+                        saveFolder: state.bookTitle,
+                      ),
                     )
                   : Text.rich(
                       buildHighlightedSpan(
@@ -856,47 +865,55 @@ class _NextChapterCard extends StatelessWidget {
   }
 }
 
-/// 插图段：网络图 + 载入/失败占位
+/// 插图段：网络图 + 载入/失败占位 + hover 保存到图库
 /// wenku8 图片防盗链头（协议调研 §4），403 防护；实现见 widgets 公共件。
 class _ParagraphImage extends StatelessWidget {
-  const _ParagraphImage({required this.url});
+  const _ParagraphImage({
+    required this.url,
+    required this.saveName,
+    required this.saveFolder,
+  });
 
   final String url;
 
+  /// 落盘文件名（不带扩展名）
+  final String saveName;
+
+  /// 图库二级目录（书名_章名）
+  final String saveFolder;
+
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: Image(
-        image: ResilientNetworkImage(
-          url,
-          headers: wenku8ImageHeaders(url),
-        ),
-        fit: BoxFit.contain,
-        loadingBuilder: (_, child, progress) => progress == null
-            ? child
-            : const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+    return DownloadableImage.network(
+      url,
+      headers: wenku8ImageHeaders(url),
+      fit: BoxFit.contain,
+      borderRadius: 2,
+      saveName: saveName,
+      saveFolders: ['novel', saveFolder],
+      loadingBuilder: (_, child, progress) => progress == null
+          ? child
+          : const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
-        errorBuilder: (_, err, _) => Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Icon(Icons.broken_image, color: iconPlaceholder, size: 40),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () {logError(url + err.toString());},
-                child: const Text('插图加载失败'),
-              ),
-            ],
-          ),
+            ),
+      errorBuilder: (_, err, _) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const Icon(Icons.broken_image, color: iconPlaceholder, size: 40),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () {logError(url + err.toString());},
+              child: const Text('插图加载失败'),
+            ),
+          ],
         ),
       ),
     );
@@ -914,6 +931,8 @@ class _PagedReader extends StatefulWidget {
     required this.initialParagraph,
     this.initialOffset = 0,
     this.highlights = const {},
+    required this.saveFolder,
+    required this.saveNamePrefix,
     required this.onPageChanged,
     required this.onTapCenter,
   });
@@ -924,6 +943,13 @@ class _PagedReader extends StatefulWidget {
   final int initialParagraph;
   final int initialOffset;
   final Map<int, List<(int, int)>> highlights;
+
+  /// 插图保存到图库的二级目录（只按书名）
+  final String saveFolder;
+
+  /// 插图文件名前缀（书名_章名，末尾再拼 imgN）
+  final String saveNamePrefix;
+
   final void Function(int pageIndex, NovelPage page, int pageCount)
       onPageChanged;
   final VoidCallback onTapCenter;
@@ -989,6 +1015,8 @@ class _PagedReaderState extends State<_PagedReader> {
       initialPage: _initialPage(),
       textColor: widget.textColor,
       highlights: widget.highlights,
+      saveFolder: widget.saveFolder,
+      saveNamePrefix: widget.saveNamePrefix,
       onPageChanged: (index) => widget.onPageChanged(
         index,
         pages[index],

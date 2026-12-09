@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:movies/services/novel/novel_navigation.dart';
 import 'package:movies/services/novel/novel_pagination.dart';
+import 'package:movies/ui/widgets/reader/downloadable_image.dart';
 import 'package:movies/ui/widgets/resilient_network_image.dart';
 
 /// 横排分页视图：PageView 翻页 + 左右 1/3 点击翻页 + 中央点击回调。
@@ -16,6 +17,8 @@ class NovelPagedView extends StatefulWidget {
     required this.initialPage,
     required this.textColor,
     this.highlights = const {},
+    required this.saveFolder,
+    required this.saveNamePrefix,
     required this.onPageChanged,
     required this.onTapCenter,
   });
@@ -28,6 +31,13 @@ class NovelPagedView extends StatefulWidget {
 
   /// 章内查找高亮：段落 → 段内区间列表（片段内自动裁剪）
   final Map<int, List<(int, int)>> highlights;
+
+  /// 插图保存到图库的二级目录（只按书名）
+  final String saveFolder;
+
+  /// 插图文件名前缀（书名_章名，末尾再拼 imgN）
+  final String saveNamePrefix;
+
   final ValueChanged<int> onPageChanged;
 
   /// 点击屏幕中央（chrome 显隐）
@@ -75,12 +85,12 @@ class _NovelPagedViewState extends State<NovelPagedView> {
         controller: _controller,
         itemCount: widget.pages.length,
         onPageChanged: widget.onPageChanged,
-        itemBuilder: (context, index) => _buildPage(widget.pages[index]),
+        itemBuilder: (context, index) => _buildPage(widget.pages[index], index),
       ),
     );
   }
 
-  Widget _buildPage(NovelPage page) {
+  Widget _buildPage(NovelPage page, int pageIndex) {
     final style = TextStyle(
       fontSize: widget.layout.fontSize,
       height: widget.layout.lineHeight,
@@ -97,7 +107,12 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               Positioned.fromRect(
                 rect: fragment.rect,
                 child: fragment.isImage
-                    ? _PageImage(url: fragment.url!)
+                    ? _PageImage(
+                        url: fragment.url!,
+                        saveName:
+                            '${widget.saveNamePrefix}_img${pageIndex + 1}',
+                        saveFolder: widget.saveFolder,
+                      )
                     : Text.rich(
                         buildHighlightedSpan(
                           widget.paragraphs[fragment.paragraph]
@@ -115,18 +130,30 @@ class _NovelPagedViewState extends State<NovelPagedView> {
   }
 }
 
-/// 整页插图（一图一页；双路加载）
+/// 整页插图（一图一页；双路加载 + hover 保存）
 class _PageImage extends StatelessWidget {
-  const _PageImage({required this.url});
+  const _PageImage({
+    required this.url,
+    required this.saveName,
+    required this.saveFolder,
+  });
 
   final String url;
 
+  /// 落盘文件名（不带扩展名）
+  final String saveName;
+
+  /// 图库二级目录（书名_章名）
+  final String saveFolder;
+
   @override
   Widget build(BuildContext context) {
-    return Image(
-      image: ResilientNetworkImage(url, headers: wenku8ImageHeaders(url)),
+    return DownloadableImage.network(
+      url,
+      headers: wenku8ImageHeaders(url),
       fit: BoxFit.contain,
-      gaplessPlayback: true,
+      saveName: saveName,
+      saveFolders: ['novel', saveFolder],
     );
   }
 }
