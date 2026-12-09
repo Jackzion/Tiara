@@ -13,6 +13,7 @@ import 'package:movies/services/comic_source/comic_rule_catalog.dart';
 import 'package:movies/ui/search/global_search_scope.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/archive/archive_window_bar.dart';
+import 'package:movies/ui/widgets/toast/toast_scope.dart';
 import 'package:movies/utils/system_proxy.dart';
 import 'package:movies/utils/utils.dart';
 import 'package:movies/utils/webview_probe.dart';
@@ -93,16 +94,19 @@ class _MainAppState extends ConsumerState<MainApp> {
       debugShowCheckedModeBanner: false,
       theme: createTheme(),
       // 全局搜索：包在路由子树外，Idle 吃可打印键 / Ctrl+K 唤起 Overlay
+      // 全局消息：右下角 toast，同样在路由子树外（不参与返回栈）
       builder: (context, child) {
         return GlobalSearchScope(
-          child: Scaffold(
-            backgroundColor: ArchivePalette.background,
-            body: Column(
-              children: [
-                // 自定义窗口栏
-                ArchiveWindowBar(),
-                Expanded(child: child ?? const SizedBox.shrink()),
-              ],
+          child: ToastScope(
+            child: Scaffold(
+              backgroundColor: ArchivePalette.background,
+              body: Column(
+                children: [
+                  // 自定义窗口栏
+                  ArchiveWindowBar(),
+                  Expanded(child: child ?? const SizedBox.shrink()),
+                ],
+              ),
             ),
           ),
         );
