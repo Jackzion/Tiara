@@ -56,7 +56,7 @@ class BangumiNextApiService {
     );
   }
 
-  /// 获取角色吐槽（分页参数服务端暂未开放，取首页）
+  /// 获取角色吐槽（服务端未开放 limit/offset，一次返回全量）
   Future<Response> getCharacterComments(int id) {
     return _getWithFallback('/p1/characters/$id/comments');
   }

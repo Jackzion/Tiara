@@ -1,11 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:movies/data/models/anime_character.dart';
 import 'package:movies/data/models/character_detail.dart';
+import 'package:movies/data/models/subject_comment.dart';
+import 'package:movies/providers.dart';
 import 'package:movies/state/character_detail_controller.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
+import 'package:movies/ui/widgets/archive/archive_comment_card.dart';
 import 'package:movies/ui/widgets/archive/archive_synopsis_block.dart';
+import 'package:movies/ui/widgets/archive/archive_tab_bar.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 
 /// 从底部弹出的角色详情弹层。
@@ -26,15 +32,27 @@ Future<void> showArchiveCharacterSheet(
 }
 
 /// 角色详情弹层内容（由 [showArchiveCharacterSheet] 打开）。
-class ArchiveCharacterSheet extends ConsumerWidget {
+class ArchiveCharacterSheet extends ConsumerStatefulWidget {
   const ArchiveCharacterSheet({required this.character, super.key});
 
   /// 列表页已知的角色摘要（id / 名字 / 头像 / 定位 / CV）
   final AnimeCharacter character;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ArchiveCharacterSheet> createState() =>
+      _ArchiveCharacterSheetState();
+}
+
+/// 弹层页签：档案（v0 详情）/ 吐槽（p1 裸数组）
+enum _CharacterTab { profile, comments }
+
+class _ArchiveCharacterSheetState extends ConsumerState<ArchiveCharacterSheet> {
+  _CharacterTab _tab = _CharacterTab.profile;
+
+  @override
+  Widget build(BuildContext context) {
     final tone = ArchiveTone.of(context);
+    final character = widget.character;
     final info = character.character;
     final characterId = info?.bangumiId;
     final maxHeight = MediaQuery.of(context).size.height * 0.86;
@@ -85,10 +103,31 @@ class ArchiveCharacterSheet extends ConsumerWidget {
                     ],
                   ),
                 ),
+                // 页签只在拿到条目 id 时出现（没 id 拿不到吐槽）
+                if (characterId != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                    child: ArchiveTabBar(
+                      tabs: const ['档案', '吐槽'],
+                      selectedIndex: _tab.index,
+                      onChanged: (index) =>
+                          setState(() => _tab = _CharacterTab.values[index]),
+                    ),
+                  ),
                 Flexible(
                   child: characterId == null
                       ? _SummaryBody(character: character)
-                      : _DetailBody(characterId: characterId, seed: character),
+                      : switch (_tab) {
+                          // 档案：内容多高就多高（内部自己滚）
+                          _CharacterTab.profile => _DetailBody(
+                            characterId: characterId,
+                            seed: character,
+                          ),
+                          // 吐槽：列表吃满可用高度（分页懒渲染在内部做）
+                          _CharacterTab.comments => _CharacterCommentsTab(
+                            characterId: characterId,
+                          ),
+                        },
                 ),
               ],
             ),
@@ -343,9 +382,10 @@ class _SheetSkeleton extends StatelessWidget {
 
 /// 加载失败：就地重试，不打断弹层。
 class _SheetError extends StatelessWidget {
-  const _SheetError({required this.onRetry});
+  const _SheetError({required this.onRetry, this.message = '角色资料加载失败'});
 
   final VoidCallback onRetry;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +398,7 @@ class _SheetError extends StatelessWidget {
           Icon(Icons.wifi_off_rounded, color: tone.muted, size: 28),
           const SizedBox(height: 12),
           Text(
-            '角色资料加载失败',
+            message,
             style: ArchiveType.title.copyWith(color: tone.ink),
           ),
           const SizedBox(height: 6),
@@ -374,6 +414,136 @@ class _SheetError extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 角色吐槽页签。
+///
+/// 数据源 `GET /p1/characters/{id}/comments` 返回的是**裸数组**，一次给全量
+/// （服务端未开放 limit/offset），所以分页只能在客户端做：
+/// 首屏渲染 [_CharacterCommentsTabState._batch] 条，滑到底部再追加同样条数，
+/// 避免一进页签就把上百条评论全部建进 widget 树。
+class _CharacterCommentsTab extends ConsumerStatefulWidget {
+  const _CharacterCommentsTab({required this.characterId});
+
+  final int characterId;
+
+  @override
+  ConsumerState<_CharacterCommentsTab> createState() =>
+      _CharacterCommentsTabState();
+}
+
+class _CharacterCommentsTabState extends ConsumerState<_CharacterCommentsTab> {
+  /// 每次追加的条数
+  static const int _batch = 5;
+
+  /// 距底部多少像素时追加下一批
+  static const double _appendThreshold = 240;
+
+  late Future<List<CharacterComment>> _future = _load();
+  int _rendered = _batch;
+
+  /// 追加期间挡住重复触发（滚动通知一帧会来好几次）
+  bool _appending = false;
+
+  Future<List<CharacterComment>> _load() async {
+    final response = await ref
+        .read(bangumiNextApiServiceProvider)
+        .getCharacterComments(widget.characterId);
+    final data = response.data;
+    // 裸数组：与条目短评的 {data|list, total} 信封不同，不能复用其解析
+    if (data is! List) {
+      throw StateError('角色吐槽返回格式异常（期望数组）');
+    }
+    return [
+      for (final item in data)
+        if (item is Map<String, dynamic>) CharacterComment.fromBangumi(item),
+    ];
+  }
+
+  void _retry() {
+    setState(() {
+      _rendered = _batch;
+      _appending = false;
+      _future = _load();
+    });
+  }
+
+  /// 滑到底部附近再放下一批
+  bool _onScroll(ScrollNotification notification, int total) {
+    if (notification.metrics.extentAfter > _appendThreshold) return false;
+    if (_appending || _rendered >= total) return false;
+    _appending = true;
+    // 滚动通知可能在布局阶段派发，setState 推迟到帧末更稳
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _rendered = math.min(_rendered + _batch, total);
+        _appending = false;
+      });
+    });
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
+    return FutureBuilder<List<CharacterComment>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _SheetError(onRetry: _retry, message: '角色吐槽加载失败');
+        }
+        if (!snapshot.hasData) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        final all = snapshot.data!;
+        if (all.isEmpty) {
+          return Center(
+            child: Text(
+              '还没有人吐槽这个角色',
+              style: ArchiveType.meta.copyWith(color: tone.muted),
+            ),
+          );
+        }
+        final total = all.length;
+        final shown = math.min(_rendered, total);
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) => _onScroll(notification, total),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+            itemCount: shown,
+            itemBuilder: (context, index) {
+              final comment = all[index];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (index > 0) const ArchiveDivider(),
+                  ArchiveCommentCard(comment: comment.toCardComment()),
+                  if (comment.replyCount > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: ArchiveCode(
+                        '${comment.replyCount} REPLIES',
+                        color: tone.muted,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
