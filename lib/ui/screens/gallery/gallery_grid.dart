@@ -6,11 +6,11 @@ import 'package:movies/ui/screens/gallery/gallery_utils.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 
-/// 列数：1280 窗宽 + 256 导航 rail 时主区约 640 → 3 列
+/// 列数：1280 窗宽（extended rail 256 + sources 240）主区约 640 → 3 列
 int galleryColumnsFor(double width) {
-  if (width >= 1100) return 4;
-  if (width >= 800) return 3;
-  if (width >= 560) return 2;
+  if (width >= 1000) return 4;
+  if (width >= 560) return 3;
+  if (width >= 380) return 2;
   return 1;
 }
 
