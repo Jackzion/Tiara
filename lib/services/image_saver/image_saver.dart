@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:lumberdash/lumberdash.dart';
+import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/utils/dual_path_fetch.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -66,14 +67,25 @@ class ImageSaver {
   /// 图库根目录（探测一次后缓存）
   Directory? _root;
 
+  /// 图库索引（由 providers 注入；未注入时只落盘不建索引）
+  GalleryStore? _store;
+
   static const int _maxNameLength = 80;
   static const int _maxAltSuffix = 99;
+
+  /// 注入图库索引（应用启动时调用一次）。
+  ///
+  /// 保存成功后直接写一行索引，图库页就不用再去扫盘/解析文件名。
+  void attachStore(GalleryStore store) {
+    _store = store;
+  }
 
   /// 保存一个本地文件（漫画页）。
   Future<SaveResult> saveFile(
     File source, {
     required String saveName,
     required List<String> folders,
+    GalleryIndexInput? index,
   }) async {
     if (!await source.exists()) {
       return const SaveResult.failed(SaveFailure.sourceMissing, '源文件不存在');
@@ -86,7 +98,9 @@ class ImageSaver {
       return const SaveResult.failed(SaveFailure.sourceMissing, '源文件不可读');
     }
     final target = await _targetFile(saveName, folders, _extOf(source.path));
-    return _write(target, bytes);
+    final result = await _write(target, bytes);
+    await _record(result, index);
+    return result;
   }
 
   /// 下载并保存一个网络图片（小说插图）。
@@ -95,6 +109,7 @@ class ImageSaver {
     Map<String, String>? headers,
     required String saveName,
     required List<String> folders,
+    GalleryIndexInput? index,
   }) async {
     late final Uint8List bytes;
     try {
@@ -108,7 +123,34 @@ class ImageSaver {
       folders,
       _extOf(Uri.tryParse(url)?.path ?? url),
     );
-    return _write(target, bytes);
+    final result = await _write(target, bytes);
+    await _record(result, index);
+    return result;
+  }
+
+  /// 落盘成功后写图库索引（失败只记日志，不影响保存结果）
+  Future<void> _record(SaveResult result, GalleryIndexInput? input) async {
+    final store = _store;
+    final file = result.file;
+    if (store == null || input == null || !result.ok || file == null) return;
+    try {
+      final stat = await file.stat();
+      await store.upsert(
+        GalleryImageRow(
+          path: file.path,
+          kind: input.kind,
+          workTitle: input.workTitle,
+          chapterTitle: input.chapterTitle,
+          pageIndex: input.pageIndex,
+          bangumiId: input.bangumiId,
+          fileName: p.basename(file.path),
+          bytes: stat.size,
+          savedAt: DateTime.now(),
+        ),
+      );
+    } catch (e) {
+      logError('ImageSaver 写图库索引失败 ${file.path}: $e');
+    }
   }
 
   /// 在系统文件管理器里定位目录（toast 的「打开目录」用）。

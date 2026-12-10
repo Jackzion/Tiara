@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/models/anime_details.dart';
 import 'package:movies/data/models/novel_source.dart';
+import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/router/app_routes.dart';
 import 'package:movies/services/novel/novel_navigation.dart';
@@ -611,6 +612,7 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
         highlights: _highlights,
         saveFolder: state.bookTitle,
         saveNamePrefix: '${state.bookTitle}_${state.chapterTitle}',
+        bangumiId: widget.animeDetail?.bangumiId,
         onPageChanged: _onPaged,
         onTapCenter: () => setState(() => _showChrome = !_showChrome),
       );
@@ -658,6 +660,15 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
                             '${state.bookTitle}_${state.chapterTitle}_img${index + 1}',
                         // 目录只按书名一层（不逐章建目录，章名留在文件名里）
                         saveFolder: state.bookTitle,
+                        galleryIndex: GalleryIndexInput(
+                          kind: GalleryKind.novel,
+                          workTitle: state.bookTitle,
+                          chapterTitle: state.chapterTitle.isEmpty
+                              ? null
+                              : state.chapterTitle,
+                          pageIndex: index + 1,
+                          bangumiId: widget.animeDetail?.bangumiId,
+                        ),
                       ),
                     )
                   : Text.rich(
@@ -872,6 +883,7 @@ class _ParagraphImage extends StatelessWidget {
     required this.url,
     required this.saveName,
     required this.saveFolder,
+    this.galleryIndex,
   });
 
   final String url;
@@ -879,8 +891,11 @@ class _ParagraphImage extends StatelessWidget {
   /// 落盘文件名（不带扩展名）
   final String saveName;
 
-  /// 图库二级目录（书名_章名）
+  /// 图库二级目录（书名）
   final String saveFolder;
+
+  /// 保存后写入图库索引的上下文
+  final GalleryIndexInput? galleryIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -891,6 +906,7 @@ class _ParagraphImage extends StatelessWidget {
       borderRadius: 2,
       saveName: saveName,
       saveFolders: ['novel', saveFolder],
+      galleryIndex: galleryIndex,
       loadingBuilder: (_, child, progress) => progress == null
           ? child
           : const Center(
@@ -933,6 +949,7 @@ class _PagedReader extends StatefulWidget {
     this.highlights = const {},
     required this.saveFolder,
     required this.saveNamePrefix,
+    this.bangumiId,
     required this.onPageChanged,
     required this.onTapCenter,
   });
@@ -949,6 +966,9 @@ class _PagedReader extends StatefulWidget {
 
   /// 插图文件名前缀（书名_章名，末尾再拼 imgN）
   final String saveNamePrefix;
+
+  /// 保存时写进图库索引的条目 id
+  final int? bangumiId;
 
   final void Function(int pageIndex, NovelPage page, int pageCount)
       onPageChanged;
@@ -1017,6 +1037,7 @@ class _PagedReaderState extends State<_PagedReader> {
       highlights: widget.highlights,
       saveFolder: widget.saveFolder,
       saveNamePrefix: widget.saveNamePrefix,
+      bangumiId: widget.bangumiId,
       onPageChanged: (index) => widget.onPageChanged(
         index,
         pages[index],

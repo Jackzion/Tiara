@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/services/novel/novel_navigation.dart';
 import 'package:movies/services/novel/novel_pagination.dart';
 import 'package:movies/ui/widgets/reader/downloadable_image.dart';
@@ -19,6 +20,7 @@ class NovelPagedView extends StatefulWidget {
     this.highlights = const {},
     required this.saveFolder,
     required this.saveNamePrefix,
+    this.bangumiId,
     required this.onPageChanged,
     required this.onTapCenter,
   });
@@ -37,6 +39,9 @@ class NovelPagedView extends StatefulWidget {
 
   /// 插图文件名前缀（书名_章名，末尾再拼 imgN）
   final String saveNamePrefix;
+
+  /// 保存时写进图库索引的条目 id
+  final int? bangumiId;
 
   final ValueChanged<int> onPageChanged;
 
@@ -90,6 +95,17 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     );
   }
 
+  /// 文件名前缀去掉书名后剩下的就是章名（没有就是 null）
+  String? _chapterOf(NovelPagedView view) {
+    final prefix = view.saveNamePrefix;
+    final book = view.saveFolder;
+    if (prefix.isEmpty || prefix == book) return null;
+    final stripped = prefix.startsWith('${book}_')
+        ? prefix.substring(book.length + 1)
+        : prefix;
+    return stripped.isEmpty ? null : stripped;
+  }
+
   Widget _buildPage(NovelPage page, int pageIndex) {
     final style = TextStyle(
       fontSize: widget.layout.fontSize,
@@ -112,6 +128,9 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                         saveName:
                             '${widget.saveNamePrefix}_img${pageIndex + 1}',
                         saveFolder: widget.saveFolder,
+                        chapterTitle: _chapterOf(widget),
+                        pageIndex: pageIndex + 1,
+                        bangumiId: widget.bangumiId,
                       )
                     : Text.rich(
                         buildHighlightedSpan(
@@ -136,7 +155,14 @@ class _PageImage extends StatelessWidget {
     required this.url,
     required this.saveName,
     required this.saveFolder,
+    this.chapterTitle,
+    this.pageIndex = 0,
+    this.bangumiId,
   });
+
+  final String? chapterTitle;
+  final int pageIndex;
+  final int? bangumiId;
 
   final String url;
 
@@ -154,6 +180,13 @@ class _PageImage extends StatelessWidget {
       fit: BoxFit.contain,
       saveName: saveName,
       saveFolders: ['novel', saveFolder],
+      galleryIndex: GalleryIndexInput(
+        kind: GalleryKind.novel,
+        workTitle: saveFolder,
+        chapterTitle: chapterTitle,
+        pageIndex: pageIndex,
+        bangumiId: bangumiId,
+      ),
     );
   }
 }

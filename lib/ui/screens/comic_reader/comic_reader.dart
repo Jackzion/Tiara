@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:movies/data/models/anime_details.dart';
 import 'package:movies/data/models/comic_source.dart';
+import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/router/app_routes.dart';
 import 'package:movies/services/commic/commic_image_loader.dart';
@@ -358,15 +359,31 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
         file,
         saveName: _pageSaveName(state, index),
         folders: ['comic', _titleFolder()],
+        // 落盘同时写图库索引：图库页就不用回头解析文件名
+        index: GalleryIndexInput(
+          kind: GalleryKind.comic,
+          workTitle: _titleFolder(),
+          chapterTitle: _chapterName(state),
+          pageIndex: index + 1,
+          bangumiId: widget.animeDetail?.bangumiId,
+        ),
       );
     } catch (e) {
       return SaveResult.failed(SaveFailure.sourceMissing, '$e');
     }
   }
 
-  /// 图库目录：只按作品名建一层（不逐话建目录，话名留在文件名里）
+  /// 作品目录名：只按作品名建一层（不逐话建目录，话名留在文件名里）
   String _titleFolder() =>
       widget.title.isNotEmpty ? widget.title : widget.comicId;
+
+  /// 话名（索引表里用来分组）
+  String? _chapterName(ComicReaderState state) {
+    final chapter = state.chapterTitle.isNotEmpty
+        ? state.chapterTitle
+        : widget.epTitle;
+    return chapter.isEmpty ? null : chapter;
+  }
 
   /// 落盘文件名：`<漫画名>_<话名>_p003`
   String _pageSaveName(ComicReaderState state, int index) {

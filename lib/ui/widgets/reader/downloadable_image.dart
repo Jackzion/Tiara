@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/services/image_saver/image_saver.dart';
 import 'package:movies/ui/widgets/reader/save_image_button.dart';
 import 'package:movies/ui/widgets/resilient_network_image.dart';
@@ -23,6 +24,7 @@ class DownloadableImage extends StatefulWidget {
     this.borderRadius = 2,
     this.saveName = 'image',
     this.saveFolders = const ['novel'],
+    this.galleryIndex,
     this.loadingBuilder,
     this.errorBuilder,
   }) : file = null;
@@ -35,6 +37,7 @@ class DownloadableImage extends StatefulWidget {
     this.borderRadius = 2,
     this.saveName = 'image',
     this.saveFolders = const ['novel'],
+    this.galleryIndex,
     this.loadingBuilder,
     this.errorBuilder,
   }) : url = null,
@@ -48,6 +51,9 @@ class DownloadableImage extends StatefulWidget {
 
   /// 落盘文件名（不带扩展名）
   final String saveName;
+
+  /// 保存成功后写入图库索引的上下文（kind/作品/话/页/id）
+  final GalleryIndexInput? galleryIndex;
 
   /// 图库下的子目录层级，如 `['novel', '书名_章名']`
   final List<String> saveFolders;
@@ -76,6 +82,7 @@ class _DownloadableImageState extends State<DownloadableImage> {
         file,
         saveName: widget.saveName,
         folders: widget.saveFolders,
+        index: widget.galleryIndex,
       );
     }
     return ImageSaver.instance.saveUrl(
@@ -83,6 +90,7 @@ class _DownloadableImageState extends State<DownloadableImage> {
       headers: widget.headers,
       saveName: widget.saveName,
       folders: widget.saveFolders,
+      index: widget.galleryIndex,
     );
   }
 
