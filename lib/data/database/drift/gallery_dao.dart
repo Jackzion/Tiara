@@ -221,15 +221,15 @@ ON CONFLICT(path) DO UPDATE SET
   saved_at = excluded.saved_at
 ''',
       [
-        Variable.withString(row.path),
-        Variable.withString(row.kind.dir),
-        Variable.withString(row.workTitle),
-        Variable<String>(row.chapterTitle),
-        Variable.withInt(row.pageIndex),
-        Variable<int>(row.bangumiId),
-        Variable.withString(row.fileName),
-        Variable.withInt(row.bytes),
-        Variable.withInt(row.savedAt.millisecondsSinceEpoch ~/ 1000),
+        row.path,
+        row.kind.dir,
+        row.workTitle,
+        row.chapterTitle,
+        row.pageIndex,
+        row.bangumiId,
+        row.fileName,
+        row.bytes,
+        row.savedAt.millisecondsSinceEpoch ~/ 1000,
       ],
     );
   }
@@ -251,7 +251,7 @@ ON CONFLICT(path) DO UPDATE SET
       final marks = List.filled(chunk.length, '?').join(',');
       await _db.customStatement(
         'DELETE FROM gallery_image WHERE path IN ($marks)',
-        [for (final path in chunk) Variable.withString(path)],
+        chunk,
       );
     }
   }
