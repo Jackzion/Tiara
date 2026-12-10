@@ -28,7 +28,7 @@ class NovelSelection {
 /// 便捷入口：弹出选书面板，返回 NovelSelection（取消则 null）
 Future<NovelSelection?> showNovelSourceSheet(
   BuildContext context, {
-  required String keyword,
+  required List<String> keyword,
   required int animeId,
   required String animeTitle,
 }) {
@@ -37,7 +37,7 @@ Future<NovelSelection?> showNovelSourceSheet(
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (_) => NovelSourceSheet(
-      keyword: keyword,
+      keywords: keyword,
       animeId: animeId,
       animeTitle: animeTitle,
     ),
@@ -47,13 +47,13 @@ Future<NovelSelection?> showNovelSourceSheet(
 class NovelSourceSheet extends ConsumerStatefulWidget {
   const NovelSourceSheet({
     super.key,
-    required this.keyword,
+    required this.keywords,
     required this.animeId,
     required this.animeTitle,
   });
 
-  /// 搜索关键词（一般传中文标题）
-  final String keyword;
+  /// 搜索关键词，支持别名一起搜索，以免搜不到
+  final List<String> keywords;
 
   /// Bangumi ID（留参，阅读历史等后续用）
   final int animeId;
@@ -88,7 +88,12 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
     });
     try {
       final repo = ref.read(novelRepositoryProvider);
-      final matches = await repo.matchSearch(widget.keyword);
+      // 对所有 keywords 并行执行，等待结果并入 matches result
+      final results = await Future.wait(
+        widget.keywords.map((k) => repo.matchSearch(k)),
+      );
+      final matches = results.expand((e) => e).toList();
+
       if (!mounted) return;
       setState(() => _matches = matches);
     } catch (e) {
@@ -178,7 +183,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
           Text('选择书源', style: heading1),
           addVerticalSpace(4),
           Text(
-            '关键词：${widget.keyword}',
+            '关键词：${widget.keywords.join(' / ')}',
             style: body3Regular.copyWith(color: posterBorder),
           ),
         ],
@@ -204,10 +209,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
     }
     if (_matches!.isEmpty) {
       return Center(
-        child: Text(
-          '无匹配书籍',
-          style: body2Regular.copyWith(color: posterBorder),
-        ),
+        child: Text('无匹配书籍', style: body2Regular.copyWith(color: posterBorder)),
       );
     }
     return Material(
@@ -222,7 +224,8 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
 
   /// 一条匹配；选中时展开章节目录
   Widget _buildMatchTile(NovelMatch match) {
-    final isSelected = _selected?.sourceKey == match.sourceKey &&
+    final isSelected =
+        _selected?.sourceKey == match.sourceKey &&
         _selected?.bookId == match.bookId;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,27 +263,27 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
                     child: LinearProgressIndicator(minHeight: 2),
                   )
                 : _chapters == null || _chapters!.isEmpty
-                    ? Text(
-                        '暂无章节',
-                        style: body3Regular.copyWith(color: posterBorder),
-                      )
-                    : Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final chapter in _chapters!.take(200))
-                            ActionChip(
-                              label: Text(
-                                chapter.volumeTitle == null ||
-                                        chapter.volumeTitle!.isEmpty
-                                    ? chapter.title
-                                    : '${chapter.volumeTitle} · ${chapter.title}',
-                                style: body3Regular,
-                              ),
-                              onPressed: () => _onTapChapter(match, chapter),
-                            ),
-                        ],
-                      ),
+                ? Text(
+                    '暂无章节',
+                    style: body3Regular.copyWith(color: posterBorder),
+                  )
+                : Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final chapter in _chapters!.take(200))
+                        ActionChip(
+                          label: Text(
+                            chapter.volumeTitle == null ||
+                                    chapter.volumeTitle!.isEmpty
+                                ? chapter.title
+                                : '${chapter.volumeTitle} · ${chapter.title}',
+                            style: body3Regular,
+                          ),
+                          onPressed: () => _onTapChapter(match, chapter),
+                        ),
+                    ],
+                  ),
           ),
       ],
     );

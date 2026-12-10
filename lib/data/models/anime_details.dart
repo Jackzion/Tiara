@@ -45,6 +45,8 @@ class AnimeDetails {
 
   /// 卷数（书籍才有；动画为空）
   final int? vols;
+  
+  final List<String>? aliases;
 
   /// 是否书籍条目
   bool get isBook => subjectType == 1;
@@ -76,6 +78,7 @@ class AnimeDetails {
     this.genres,
     this.subjectType,
     this.vols,
+    this.aliases
   });
 
   /// 从 Bangumi 条目详情构造
@@ -86,6 +89,22 @@ class AnimeDetails {
     final nameCn = json['name_cn'] as String?;
     final name = json['name'] as String?;
     final date = json['date'] as String?;
+
+    // get aliases name
+    final infobox = json['infobox'] as List<dynamic>?;
+    var aliases = const <String>[];
+    for (final entry in infobox ?? const []) {
+      if (entry is! Map || entry['key'] != '别名') continue;
+      final value = entry['value'];
+      if (value is List) {
+        aliases = [
+          for (final item in value)
+            if (item is Map && item['v'] is String) item['v'] as String,
+        ];
+      }
+      break;
+    }
+
     return AnimeDetails(
       bangumiId: json['id'] as int? ?? 0,
       title: (nameCn != null && nameCn.isNotEmpty) ? nameCn : name,
@@ -101,6 +120,7 @@ class AnimeDetails {
       genres: _parseGenres(json['tags'] as List<dynamic>?),
       subjectType: parseInt(json['type']),
       vols: parseInt(json['volumes']),
+      aliases: aliases
     );
   }
 
