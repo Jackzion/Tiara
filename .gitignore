@@ -67,3 +67,6 @@ app.*.map.json
 *.g.dart
 
 test/
+
+# Figma MCP 导出产物
+.figma/
