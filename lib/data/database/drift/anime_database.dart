@@ -73,33 +73,66 @@ class SubjectCache extends Table {
   Set<Column> get primaryKey => {bangumiId};
 }
 
-@DriftDatabase(
-  tables: [LibraryEntry, SubjectCache],
-)
+@DriftDatabase(tables: [LibraryEntry, SubjectCache])
 class AnimeDatabase extends _$AnimeDatabase {
   /// driftDatabase 负责平台切换：
   /// - 原生：文档目录下的 Animes.sqlite
   /// - Web：WASM + web/sqlite3.wasm、web/drift_worker.js
   AnimeDatabase()
-      : super(
-          driftDatabase(
-            name: 'Animes',
-            web: DriftWebOptions(
-              sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-              driftWorker: Uri.parse('drift_worker.js'),
-            ),
+    : super(
+        driftDatabase(
+          name: 'Animes',
+          web: DriftWebOptions(
+            sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+            driftWorker: Uri.parse('drift_worker.js'),
           ),
-        );
+        ),
+      );
 
   AnimeDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
+
+  /// 图库索引表（手写 SQL，不进 drift 生成物）。
+  ///
+  /// 图库只做聚合/分页查询，没必要为它重跑 build_runner；建表与索引都在
+  /// 迁移里用 customStatement 完成，`IF NOT EXISTS` 保证幂等。
+  static const String galleryImageDdl = '''
+CREATE TABLE IF NOT EXISTS gallery_image (
+  path          TEXT    NOT NULL PRIMARY KEY,
+  kind          TEXT    NOT NULL,
+  work_title    TEXT    NOT NULL,
+  chapter_title TEXT    NULL,
+  page_index    INTEGER NOT NULL DEFAULT 0,
+  bangumi_id    INTEGER NULL,
+  file_name     TEXT    NOT NULL,
+  bytes         INTEGER NOT NULL DEFAULT 0,
+  saved_at      INTEGER NOT NULL
+)
+''';
+
+  static const List<String> galleryIndexDdl = [
+    'CREATE INDEX IF NOT EXISTS idx_gallery_kind_work '
+        'ON gallery_image(kind, work_title)',
+    'CREATE INDEX IF NOT EXISTS idx_gallery_bangumi '
+        'ON gallery_image(bangumi_id)',
+    'CREATE INDEX IF NOT EXISTS idx_gallery_saved '
+        'ON gallery_image(saved_at)',
+  ];
+
+  Future<void> _createGalleryTables() async {
+    await customStatement(galleryImageDdl);
+    for (final sql in galleryIndexDdl) {
+      await customStatement(sql);
+    }
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+      await _createGalleryTables();
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -156,6 +189,10 @@ class AnimeDatabase extends _$AnimeDatabase {
           FROM library_entry_old
         ''');
         await customStatement('DROP TABLE library_entry_old');
+      }
+      if (from < 6) {
+        // 图库索引（纯新增表，不动 library_entry / subject_cache）
+        await _createGalleryTables();
       }
     },
   );
