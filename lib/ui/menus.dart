@@ -6,6 +6,7 @@ enum AppMenuAction {
   home('Home', Icons.home_outlined),
   genres('Genres', Icons.theaters_outlined),
   favorites('Favorites', Icons.favorite_outline),
+  gallery('Gallery', Icons.photo_library_outlined),
   sources('Sources' , Icons.travel_explore);
 
   const AppMenuAction(this.label, this.icon);

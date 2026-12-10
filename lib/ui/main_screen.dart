@@ -8,6 +8,7 @@ import 'package:movies/ui/menus.dart';
 import 'package:movies/ui/screens/favorites/favorite_screen.dart';
 import 'package:movies/ui/screens/genres/genre_screen.dart';
 import 'package:movies/ui/screens/genres/search_dialog.dart';
+import 'package:movies/ui/screens/gallery/gallery_screen.dart';
 import 'package:movies/ui/screens/home/home_screen.dart';
 import 'package:movies/ui/screens/source_sheet/source_rules_dialog.dart';
 import 'package:movies/ui/theme/theme.dart';
@@ -30,12 +31,17 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     HomeScreen(),
     GenreScreen(),
     FavoriteScreen(),
+    GalleryScreen(),
   ];
 
   static const _navDestinations = <NavigationDestination>[
     NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
     NavigationDestination(icon: Icon(Symbols.genres), label: 'Genre'),
     NavigationDestination(icon: Icon(Icons.favorite), label: 'Favorites'),
+    NavigationDestination(
+      icon: Icon(Symbols.photo_library),
+      label: 'Gallery',
+    ),
   ];
 
   static const _railDestinations = <NavigationRailDestination>[
@@ -44,6 +50,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     NavigationRailDestination(
       icon: Icon(Icons.favorite),
       label: Text('Favorites'),
+    ),
+    NavigationRailDestination(
+      icon: Icon(Icons.photo_library_outlined),
+      label: Text('Gallery'),
     ),
   ];
 
@@ -67,6 +77,9 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         break;
       case AppMenuAction.favorites:
         ref.read(currentNavIndexProvider.notifier).goTo(2);
+        break;
+      case AppMenuAction.gallery:
+        ref.read(currentNavIndexProvider.notifier).goTo(3);
         break;
       case AppMenuAction.sources:
         await showSourceRulesDialog(context);
