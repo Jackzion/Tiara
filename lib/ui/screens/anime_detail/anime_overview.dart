@@ -6,6 +6,7 @@ import 'package:movies/data/models/comic_source.dart';
 import 'package:movies/data/models/genre.dart';
 import 'package:movies/data/models/novel_source.dart';
 import 'package:movies/providers.dart';
+import 'package:movies/services/follow/follow_providers.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_chapter_list.dart';
 import 'package:movies/ui/widgets/archive/archive_synopsis_block.dart';
@@ -66,6 +67,24 @@ class AnimeOverview extends ConsumerStatefulWidget {
 
 class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
   bool _expandedTags = false;
+
+  /// 追更批注：`UPDATE / 今 9 集 · +2`（番剧）/ `UPDATE / 最新《第 13 话》`
+  ///
+  /// 只在这部作品「检查过、且确实有新内容」时返回，避免每页都挂一行灰字。
+  String? get _followUpdateLabel {
+    final follow = ref
+        .watch(detailFollowProvider('${widget.details.bangumiId}'))
+        .value;
+    if (follow == null || !follow.hasUpdate) return null;
+    final delta = follow.updateDelta;
+    if (follow.isAnime) {
+      final count = follow.latestUnitCount ?? 0;
+      return 'UPDATE / 今 $count 集${delta > 0 ? ' · +$delta' : ''}';
+    }
+    final title = follow.latestUnitTitle;
+    final latest = title?.isNotEmpty == true ? '最新《$title》' : '有新话';
+    return 'UPDATE / $latest${delta > 1 ? ' · +$delta' : ''}';
+  }
 
   bool get _hasResume =>
       widget.resume != null &&
@@ -133,9 +152,23 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
         if (_hasResume) ...[
           const SizedBox(height: 8),
           // 档案式的一行：上次看到哪（漫画显示话名，动画显示第 N 集）
-          ArchiveCode(
-            'LAST / ${widget.resume!.progressLabel}',
-            color: ArchivePalette.ink,
+          // 右侧是追更批注：检查过且确实有新内容时才出现
+          Row(
+            children: [
+              ArchiveCode(
+                'LAST / ${widget.resume!.progressLabel}',
+                color: ArchivePalette.ink,
+              ),
+              if (_followUpdateLabel != null) ...[
+                const SizedBox(width: 18),
+                Flexible(
+                  child: ArchiveCode(
+                    _followUpdateLabel!,
+                    color: ArchivePalette.success,
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
         const SizedBox(height: 14),

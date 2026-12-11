@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/models/novel_source.dart';
 import 'package:movies/providers.dart';
+import 'package:movies/services/follow/follow_models.dart';
+import 'package:movies/services/follow/follow_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'novel_reader_controller.g.dart';
@@ -103,6 +105,20 @@ class NovelReaderController extends _$NovelReaderController {
     // 目录 + 本章正文
     final detail = await repo.loadInfo(sourceKey, bookId);
     final text = await repo.loadText(sourceKey, bookId, chapterId);
+
+    // 追更：目录本来就要加载，顺手记一次（零额外请求）
+    unawaited(
+      ref
+          .read(followTrackerProvider)
+          .checkNovel(
+            sourceKey: sourceKey,
+            bookId: bookId,
+            units: [
+              for (final chapter in detail.chapters)
+                FollowUnit(id: chapter.chapterId, title: chapter.title),
+            ],
+          ),
+    );
     final paragraphs = [
       for (final p in text.split('\n\n'))
         if (p.trim().isNotEmpty) p.trim(),

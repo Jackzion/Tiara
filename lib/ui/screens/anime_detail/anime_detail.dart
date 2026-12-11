@@ -1,4 +1,6 @@
 import 'package:auto_route/auto_route.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumberdash/lumberdash.dart';
@@ -10,6 +12,7 @@ import 'package:movies/data/models/play_context.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/router/app_routes.dart';
 import 'package:movies/router/resume_navigator.dart';
+import 'package:movies/services/follow/follow_providers.dart';
 import 'package:movies/state/anime_detail_controller.dart';
 import 'package:movies/state/main_nav_index.dart';
 import 'package:movies/state/search_state.dart';
@@ -26,6 +29,8 @@ import 'package:movies/ui/widgets/archive/archive_character_sheet.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 import 'package:movies/ui/widgets/net_error_view.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
+import 'package:movies/ui/widgets/toast/toast_controller.dart';
+import 'package:movies/ui/widgets/toast/toast_scope.dart';
 
 /// 动漫详情页：图版横幅 + 档案条目（简介 / 章节 / 标签 / 预告 / 演职员）。
 @RoutePage(name: 'AnimeDetailRoute')
@@ -42,6 +47,57 @@ class AnimeDetail extends ConsumerStatefulWidget {
 }
 
 class _AnimeDetailState extends ConsumerState<AnimeDetail> {
+  Timer? _followTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // 首屏稳定后再查追更：1 个请求（/v0/episodes），不挡渲染
+    _followTimer = Timer(const Duration(milliseconds: 300), _checkFollow);
+  }
+
+  @override
+  void dispose() {
+    _followTimer?.cancel();
+    super.dispose();
+  }
+
+  /// 点开即检查：只对「已收藏/读过」（书库里有行）的条目有效，
+  /// 5 分钟内不重复打（节流在 FollowTracker 里）。
+  Future<void> _checkFollow() async {
+    if (!mounted) return;
+    final id = widget.animeId;
+    try {
+      final result = await ref.read(followTrackerProvider).checkAnime(id);
+      if (!mounted || result == null) return;
+      // 批注由 detailFollowProvider 读库渲染；检查完让它重读
+      ref.invalidate(detailFollowProvider('$id'));
+      if (result.hasUpdate && result.delta > 0) {
+        final title = _followToastTitle();
+        ToastScope.of(context).show(
+          '《$title》已更新 ${result.delta} 集',
+          kind: ToastKind.success,
+          detail: result.latestTitle == null
+              ? null
+              : '最新：${result.latestTitle}',
+          groupKey: 'follow',
+        );
+      }
+    } catch (e) {
+      logError('[Detail] 追更检查失败 $id: $e');
+    }
+  }
+
+  /// toast 文案用的标题：优先用详情里的中文名
+  String _followToastTitle() {
+    final details = ref
+        .read(animeDetailControllerProvider(widget.animeId))
+        .value
+        ?.animeDetails;
+    final name = details?.title;
+    return (name != null && name.isNotEmpty) ? name : '#${widget.animeId}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final dataReadyAsync = ref.watch(dataReadyProvider);
@@ -175,9 +231,7 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
                       subjectId: widget.animeId,
                       characters: characters,
                       // 预告只给 TV 动画；没有预告时页签自动不出现
-                      trailers: details.type == 'TV'
-                          ? trailerVideos
-                          : const [],
+                      trailers: details.type == 'TV' ? trailerVideos : const [],
                       onTrailerTap: (video) {
                         final playContext = PlayContext(
                           animeId: widget.animeId,
@@ -195,11 +249,10 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
                         );
                       },
                       // 点击角色卡 → 底部弹出角色详情（懒加载 /v0/characters/{id}）
-                      onCharacterTap: (character) =>
-                          showArchiveCharacterSheet(
-                            context,
-                            character: character,
-                          ),
+                      onCharacterTap: (character) => showArchiveCharacterSheet(
+                        context,
+                        character: character,
+                      ),
                     ),
                   ]),
                 ),
@@ -293,8 +346,9 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
             _openNovelSourceSheet(details);
             break;
           default:
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text('不支持的播放类型：${details.type!}')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('不支持的播放类型：${details.type!}')),
+            );
             break;
         }
       },
@@ -486,8 +540,9 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
         ? details.title!
         : (details.titleJapanese ?? '');
     if (keyword.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('缺少可用的搜索关键词')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('缺少可用的搜索关键词')));
       return;
     }
     final playContext = await showSourceSheet(
@@ -516,8 +571,9 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
         ? details.title!
         : (details.titleJapanese ?? '');
     if (keyword.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('缺少可用的搜索关键词')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('缺少可用的搜索关键词')));
       return;
     }
     final selection = await showComicSourceSheet(
@@ -542,52 +598,20 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
     ref.invalidate(animeResumeProvider(widget.animeId));
   }
 
-  /// 书籍入口分流：漫画还是小说（BGM 书籍条目两者皆有可能）
-  Future<void> _openBookEntryChooser(AnimeDetails details) async {
-    final isNovel = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: ArchivePalette.surface,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.image_outlined),
-              title: const Text('漫画'),
-              subtitle: const Text('图源规则搜索'),
-              onTap: () => Navigator.of(context).pop(false),
-            ),
-            ListTile(
-              leading: const Icon(Icons.menu_book),
-              title: const Text('小说'),
-              subtitle: const Text('轻小说文库搜索'),
-              onTap: () => Navigator.of(context).pop(true),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (isNovel == null || !mounted) return;
-    if (isNovel) {
-      await _openNovelSourceSheet(details);
-    } else {
-      await _openComicSourceSheet(details);
-    }
-  }
-
   /// 打开选书面板（小说）
   Future<void> _openNovelSourceSheet(AnimeDetails details) async {
     final keyword = (details.title?.isNotEmpty ?? false)
         ? details.title!
         : (details.titleJapanese ?? '');
     if (keyword.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('缺少可用的搜索关键词')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('缺少可用的搜索关键词')));
       return;
     }
     final selection = await showNovelSourceSheet(
       context,
-      keyword: [keyword,...?details.aliases],
+      keyword: [keyword, ...?details.aliases],
       animeId: details.bangumiId,
       animeTitle: details.title ?? keyword,
     );

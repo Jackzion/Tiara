@@ -97,6 +97,20 @@ class BangumiApiService {
     return dio.get('/v0/subjects/$id/characters');
   }
 
+  /// 获取条目的分集列表（每集带 [airdate]，用于判断「已播到第几话」）
+  Future<Response> getEpisodes(int subjectId, {int limit = 100}) async {
+    await throttle.wait();
+    return dio.get(
+      '/v0/episodes',
+      queryParameters: {
+        'subject_id': subjectId,
+        'type': 0,
+        'limit': limit,
+        'offset': 0,
+      },
+    );
+  }
+
   /// 获取条目制作人员列表（职位 + 人员，见 bgumi_v0 /subjects/{id}/persons）
   Future<Response> getSubjectPersons(int id) async {
     await throttle.wait();

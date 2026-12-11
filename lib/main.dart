@@ -10,6 +10,7 @@ import 'package:lumberdash/lumberdash.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/services/comic_source/comic_rule_catalog.dart';
+import 'package:movies/services/follow/follow_providers.dart';
 import 'package:movies/services/gallery/gallery_providers.dart';
 import 'package:movies/ui/search/global_search_scope.dart';
 import 'package:movies/ui/theme/theme.dart';
@@ -87,6 +88,8 @@ class _MainAppState extends ConsumerState<MainApp> {
     // 提前注入图库索引：阅读器保存图片时就能写索引行，
     // 不必等用户先打开过图库页
     ref.read(galleryStoreProvider);
+    // 追更轮询：每 12 分钟检查一部（6 小时 30 个请求预算）
+    ref.read(followSchedulerProvider).start();
     // 首帧定格后异步同步漫画图源规则，**只做一次**。
     // 放在 initState 而不是 build：build 会因路由/主题变化重跑，每次都会把
     // 33 个规则文件 stat 一遍，必要时还会重复下载。

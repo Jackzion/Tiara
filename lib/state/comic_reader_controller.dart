@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/models/comic_source.dart';
 import 'package:movies/providers.dart';
+import 'package:movies/services/follow/follow_models.dart';
+import 'package:movies/services/follow/follow_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'comic_reader_controller.g.dart';
@@ -68,6 +70,20 @@ class ComicReaderController extends _$ComicReaderController {
     // 章节表 + 本章图片
     final chapters = await repo.loadChapters(sourceKey, comicId);
     final pages = await repo.loadPages(_sourceKey, _comicId, _epId);
+
+    // 追更：章节表本来就要加载，顺手记一次（零额外请求）
+    unawaited(
+      ref
+          .read(followTrackerProvider)
+          .checkComic(
+            sourceKey: sourceKey,
+            comicId: comicId,
+            units: [
+              for (final chapter in chapters)
+                FollowUnit(id: chapter.epId, title: chapter.title),
+            ],
+          ),
+    );
 
     // chapters 顺序即阅读顺序，找当前章的下一章
     final index = chapters.indexWhere((c) => c.epId == _epId);

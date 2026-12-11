@@ -54,7 +54,7 @@ final class NovelReaderControllerProvider
 }
 
 String _$novelReaderControllerHash() =>
-    r'd80da1f9a9ced352270a3e5ae003cc1690d3ab35';
+    r'0d78ec846f331597e49ed5ed1f64f8383deb4d97';
 
 /// 小说阅读器控制器（family: sourceKey/bookId/chapterId，随页面销毁）
 
