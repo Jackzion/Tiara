@@ -11,14 +11,42 @@ import 'package:movies/router/app_routes.dart';
 /// - 动画 → VideoPageRoute（用存入的 rule + roads 重建 PlayContext）
 /// - 上下文不完整（旧数据 / 规则已删）→ 退回 AnimeDetailRoute
 extension LibraryResumeNavigation on BuildContext {
-  void openLibraryResume(LibraryResume resume) {
+  /// [unitId] / [episode] 用来「读最新」：传最新一话/一集的 id 与集数，
+  /// 不传就回上次位置。
+  void openLibraryResume(LibraryResume resume, {String? unitId, int? episode}) {
     if (resume.isComic) {
-      openComicReader(resume);
+      openComicReader(resume, epId: unitId);
       return;
     }
-    if (!_tryOpenVideo(resume)) {
+    if (resume.isNovel) {
+      _openNovelReader(resume, chapterId: unitId);
+      return;
+    }
+    if (!_tryOpenVideo(resume, episode: episode)) {
       _fallbackToDetail(resume);
     }
+  }
+
+  void _openNovelReader(LibraryResume resume, {String? chapterId}) {
+    final sourceKey = resume.sourceKey;
+    final bookId = resume.remoteId;
+    final target = chapterId ?? resume.lastUnitId;
+    if (sourceKey == null || bookId == null || target == null) {
+      _fallbackToDetail(resume);
+      return;
+    }
+    router.push(
+      NovelReaderRoute(
+        sourceKey: sourceKey,
+        bookId: bookId,
+        chapterId: target,
+        title: resume.title,
+        chapterTitle: target == resume.lastUnitId
+            ? (resume.lastUnitTitle ?? '')
+            : (resume.latestUnitTitle ?? ''),
+        animeDetail: null,
+      ),
+    );
   }
 
   /// 返回的 Future 在阅读器退出时完成（详情页据此刷新续看信息）
@@ -45,7 +73,7 @@ extension LibraryResumeNavigation on BuildContext {
   }
 
   /// 返回 true 表示已跳转，false 表示上下文不完整需要 fallback
-  bool _tryOpenVideo(LibraryResume resume) {
+  bool _tryOpenVideo(LibraryResume resume, {int? episode}) {
     final rule = decodeRule(resume.ruleJson);
     final roads = decodeRoads(resume.roadsJson);
     if (rule == null || roads.isEmpty) return false;
@@ -58,7 +86,7 @@ extension LibraryResumeNavigation on BuildContext {
           detailUrl: resume.detailUrl ?? '',
           roads: roads,
           rule: rule,
-          preferredEpisode: resume.lastEpisode,
+          preferredEpisode: episode ?? resume.lastEpisode,
           preferredRoadIndex: resume.lastRoadIndex,
         ),
         animeDetail: null,
