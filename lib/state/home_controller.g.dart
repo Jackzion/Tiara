@@ -9,17 +9,17 @@ part of 'home_controller.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// 首页控制器
-/// build 即一次性加载四横栏；keepAlive + Riverpod 记忆化保证 rebuild 不重拉
+/// 一次 `/calendar` 请求拿到 7 天分组；keepAlive + 记忆化保证 rebuild 不重拉
 
 @ProviderFor(HomeController)
 final homeControllerProvider = HomeControllerProvider._();
 
 /// 首页控制器
-/// build 即一次性加载四横栏；keepAlive + Riverpod 记忆化保证 rebuild 不重拉
+/// 一次 `/calendar` 请求拿到 7 天分组；keepAlive + 记忆化保证 rebuild 不重拉
 final class HomeControllerProvider
     extends $AsyncNotifierProvider<HomeController, HomeState> {
   /// 首页控制器
-  /// build 即一次性加载四横栏；keepAlive + Riverpod 记忆化保证 rebuild 不重拉
+  /// 一次 `/calendar` 请求拿到 7 天分组；keepAlive + 记忆化保证 rebuild 不重拉
   HomeControllerProvider._()
     : super(
         from: null,
@@ -39,10 +39,10 @@ final class HomeControllerProvider
   HomeController create() => HomeController();
 }
 
-String _$homeControllerHash() => r'991a7b145235d97267f652d7551619080fb26690';
+String _$homeControllerHash() => r'094b866664a1b9db585d71b0169b15f672163483';
 
 /// 首页控制器
-/// build 即一次性加载四横栏；keepAlive + Riverpod 记忆化保证 rebuild 不重拉
+/// 一次 `/calendar` 请求拿到 7 天分组；keepAlive + 记忆化保证 rebuild 不重拉
 
 abstract class _$HomeController extends $AsyncNotifier<HomeState> {
   FutureOr<HomeState> build();

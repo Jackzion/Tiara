@@ -1,51 +1,31 @@
-import 'package:movies/data/models/anime.dart';
+import 'package:movies/data/models/calendar_day.dart';
 import 'package:movies/providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'home_controller.g.dart';
 
-/// 首页四横栏数据
+/// 首页数据：一周放送周历（7 天）
 class HomeState {
-  const HomeState({
-    this.trendingAnimes = const [],
-    this.popularAnimes = const [],
-    this.topRatedAnimes = const [],
-    this.nowPlayingAnimes = const [],
-  });
+  const HomeState({this.days = const []});
 
-  /// 热门动漫列表（sort=heat）
-  final List<Anime> trendingAnimes;
+  /// 周一到周日，[CalendarDay.animes] 按在看人数降序
+  final List<CalendarDay> days;
 
-  /// 高评分动漫列表（评分 >= 8.5）
-  final List<Anime> popularAnimes;
+  /// 本周总条目数
+  int get total => days.fold(0, (sum, day) => sum + day.animes.length);
 
-  /// 排行榜动漫列表（排名 <= 300）
-  final List<Anime> topRatedAnimes;
-
-  /// 本季放送动漫列表（放送日历）
-  final List<Anime> nowPlayingAnimes;
+  /// 今天的放送
+  CalendarDay? get today => days.where((day) => day.isToday).firstOrNull;
 }
 
 /// 首页控制器
-/// build 即一次性加载四横栏；keepAlive + Riverpod 记忆化保证 rebuild 不重拉
+/// 一次 `/calendar` 请求拿到 7 天分组；keepAlive + 记忆化保证 rebuild 不重拉
 @Riverpod(keepAlive: true)
 class HomeController extends _$HomeController {
-
-  // init state
   @override
   Future<HomeState> build() async {
     final repo = ref.read(animeRepositoryProvider);
-    final results = await Future.wait([
-      repo.getTrendingAnimes(1),
-      repo.getTopRated(1),
-      repo.getPopular(1),
-      repo.getNowPlaying(1),
-    ]);
-    return HomeState(
-      trendingAnimes: results[0] ?? [],
-      topRatedAnimes: results[1] ?? [],
-      popularAnimes: results[2] ?? [],
-      nowPlayingAnimes: results[3] ?? [],
-    );
+    final days = await repo.getCalendarDays();
+    return HomeState(days: days);
   }
 }

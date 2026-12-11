@@ -2,6 +2,7 @@ import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/api/anilist_api_service.dart';
 import 'package:movies/data/api/bangumi_api_service.dart';
 import 'package:movies/data/models/anime.dart';
+import 'package:movies/data/models/calendar_day.dart';
 import 'package:movies/data/models/genre.dart';
 import 'package:movies/data/parsing/search_result_parser.dart';
 import 'package:movies/data/repositories/anime_cache_repository.dart';
@@ -25,9 +26,6 @@ class AnimeRepository {
   /// 详情快照缓存（SWR 的本地一侧）
   final AnimeCacheRepository cache;
 
-  /// 首页每栏数量
-  static const int pageSize = 12;
-
   /// 动漫标签列表（分类页）
   List<Genre>? animeGenres;
 
@@ -37,7 +35,14 @@ class AnimeRepository {
   }
 
   /// 加载题材标签
-  static const List<String> sourceTagNames = ['游戏改','原创','小说改','动画改','漫画改','影视改'];
+  static const List<String> sourceTagNames = [
+    '游戏改',
+    '原创',
+    '小说改',
+    '动画改',
+    '漫画改',
+    '影视改',
+  ];
   static const List<String> genreTagNames = [
     '科幻',
     '奇幻',
@@ -92,94 +97,70 @@ class AnimeRepository {
     ];
   }
 
-  /// 获取热门动漫列表（全站热度）
-  Future<List<Anime>?> getTrendingAnimes(int page) async {
-    try {
-      final response = await bangumiApiService.searchSubjects(
-        sort: 'heat',
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      );
-      if (response.statusCode == 200) {
-        return parseSearchResults(response.data);
-      }
-      logError('Failed to load trending anime: ${response.statusCode}');
-      return null;
-    } catch (e) {
-      logError('Error loading trending anime: $e');
-      return null;
-    }
-  }
-
-  /// 获取高评分动漫列表（评分 >= 8.0，按评分排序）
-  Future<List<Anime>?> getPopular(int page) async {
-    try {
-      final response = await bangumiApiService.searchSubjects(
-        ratingFilter: ['>= 8.0'],
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      );
-      if (response.statusCode == 200) {
-        return parseSearchResults(response.data)
-          ..sort((a, b) => (b.score ?? 0).compareTo(a.score ?? 0));
-      }
-      logError('Failed to load popular anime: ${response.statusCode}');
-      return null;
-    } catch (e) {
-      logError('Error loading popular anime: $e');
-      return null;
-    }
-  }
-
-  /// 获取排行榜动漫列表（排名 <= 300，按排名排序）
-  Future<List<Anime>?> getTopRated(int page) async {
-    try {
-      final response = await bangumiApiService.searchSubjects(
-        rankFilter: ['>= 1', '<= 300'],
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      );
-      if (response.statusCode == 200) {
-        return parseSearchResults(response.data)
-          ..sort((a, b) => (a.rank ?? 9999).compareTo(b.rank ?? 9999));
-      }
-      logError('Failed to load top rated anime: ${response.statusCode}');
-      return null;
-    } catch (e) {
-      logError('Error loading top rated anime: $e');
-      return null;
-    }
-  }
-
-  /// 获取本季放送动漫列表（放送日历，按在看人数排序）
-  Future<List<Anime>?> getNowPlaying(int page) async {
+  /// 一周里的一天（[weekday] 1=周一 … 7=周日）。
+  ///
+  /// [date] 是「本周」对应的日期，供周历左侧显示 `12/07`。
+  /// [animes] 按在看人数降序（人气优先）。
+  Future<List<CalendarDay>> getCalendarDays() async {
     try {
       final response = await bangumiApiService.getCalendar();
-      if (response.statusCode == 200) {
-        final items = <Map<String, dynamic>>[];
-        final days = response.data as List<dynamic>;
-        for (final day in days) {
-          final dayItems = (day as Map<String, dynamic>)['items'];
-          if (dayItems is List<dynamic>) {
-            items.addAll(dayItems.cast<Map<String, dynamic>>());
-          }
-        }
-        items.sort((a, b) {
-          final doingA = collectionDoing(a);
-          final doingB = collectionDoing(b);
-          return doingB.compareTo(doingA);
-        });
-        return items
-            .map((e) => Anime.fromBangumi(e))
-            .take(pageSize)
-            .toList();
+      if (response.statusCode != 200) {
+        logError('Failed to load calendar: ${response.statusCode}');
+        return const [];
       }
-      logError('Failed to load now playing anime: ${response.statusCode}');
-      return null;
+      final data = response.data;
+      if (data is! List) return const [];
+
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final monday = today.subtract(Duration(days: today.weekday - 1));
+
+      final days = <CalendarDay>[];
+      for (final raw in data) {
+        if (raw is! Map) continue;
+        final items = raw['items'];
+        if (items is! List) continue;
+        final weekday = _weekdayOf(raw, items);
+        if (weekday == null || weekday < 1 || weekday > 7) continue;
+
+        final rawItems =
+            items.whereType<Map>().map((e) {
+              return Map<String, dynamic>.from(e);
+            }).toList()..sort(
+              (a, b) => collectionDoing(b).compareTo(collectionDoing(a)),
+            );
+
+        days.add(
+          CalendarDay(
+            weekday: weekday,
+            date: monday.add(Duration(days: weekday - 1)),
+            animes: rawItems.map(Anime.fromBangumi).toList(),
+          ),
+        );
+      }
+      days.sort((a, b) => a.weekday.compareTo(b.weekday));
+      return days;
     } catch (e) {
-      logError('Error loading now playing anime: $e');
-      return null;
+      logError('Error loading calendar: $e');
+      return const [];
     }
+  }
+
+  /// `/calendar` 的 `weekday` 是对象 `{"en":"Mon","cn":"星期一","ja":"月耀日","id":1}`
+  /// （不是数字）；个别镜像只给 `items[].air_weekday`，所以这里两级兜底。
+  static int? _weekdayOf(Map<dynamic, dynamic> raw, List<dynamic> items) {
+    final weekday = raw['weekday'];
+    if (weekday is num) return weekday.toInt();
+    if (weekday is Map) {
+      final id = weekday['id'];
+      if (id is num) return id.toInt();
+    }
+    for (final item in items) {
+      if (item is! Map) continue;
+      final airWeekday = item['air_weekday'];
+      if (airWeekday is num) return airWeekday.toInt();
+    }
+    return null;
   }
 
   /// 搜索动漫
@@ -211,10 +192,8 @@ class AnimeRepository {
     }
   }
 
-
   /// 确保动漫的补充数据已加载（横幅 / 简介）
   /// 走 AnimeCacheRepository：命中 subject_cache 时零网络
-  Future<void> ensureExtras(Anime anime) => cache.ensureExtras(anime);
 }
 
 /// 搜索条目结果
