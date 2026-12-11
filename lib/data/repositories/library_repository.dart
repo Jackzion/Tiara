@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:lumberdash/lumberdash.dart';
-import 'package:movies/data/database/models/database_interface.dart';
+import 'package:movies/data/database/drift/library_entry_dao.dart';
 import 'package:movies/data/database/models/library_models.dart';
 import 'package:movies/data/library/library_codec.dart';
 import 'package:movies/data/models/novel_source.dart';
@@ -11,9 +11,9 @@ import 'package:movies/data/models/play_context.dart';
 ///
 /// UI 只跟它打交道：写入「上次看到哪」、读「继续观看」列表、按 bangumiId 查续看。
 class LibraryRepository {
-  LibraryRepository({required this.database});
+  LibraryRepository({required this.dao});
 
-  final IDatabase database;
+  final LibraryEntryDao dao;
 
   /// 进入播放页/切集时调用：把当前线路、集号、规则与线路表一起落库。
   ///
@@ -30,7 +30,7 @@ class LibraryRepository {
     final road = play.roads[safeRoad];
     if (road.data.isEmpty) return;
     final safeEpisode = episodeIndex.clamp(0, road.data.length - 1);
-    await database.savePlay(
+    await dao.savePlay(
       LibraryPlayUpdate(
         uid: '${play.animeId}',
         type: type,
@@ -42,10 +42,12 @@ class LibraryRepository {
         lastRoadIndex: safeRoad,
         lastEpisode: safeEpisode + 1,
         lastEpisodeUrl: road.data[safeEpisode],
-        posterUrl: posterUrl
+        posterUrl: posterUrl,
       ),
     );
-    logMessage("LibraryRepository.saveAnimePlay: $play $roadIndex $episodeIndex $posterUrl");
+    logMessage(
+      "LibraryRepository.saveAnimePlay: $play $roadIndex $episodeIndex $posterUrl",
+    );
   }
 
   /// 进入漫画阅读器时调用：记住上次读到的那一话。
@@ -58,14 +60,14 @@ class LibraryRepository {
     required String epTitle,
     int? bangumiId,
     String? type,
-    String? posterUrl
+    String? posterUrl,
   }) async {
     if (sourceKey.isEmpty || comicId.isEmpty || epId.isEmpty) return;
     var key = bangumiId;
     var kind = type;
     var poster = posterUrl;
     if (key == null) {
-      final existing = await database.findComic(
+      final existing = await dao.findComic(
         sourceKey: sourceKey,
         comicId: comicId,
       );
@@ -76,7 +78,7 @@ class LibraryRepository {
       }
     }
 
-    await database.savePlay(
+    await dao.savePlay(
       LibraryPlayUpdate(
         uid: key == null ? 'comic:$sourceKey:$comicId' : '$key',
         type: kind,
@@ -86,11 +88,11 @@ class LibraryRepository {
         remoteId: comicId,
         lastUnitId: epId,
         lastUnitTitle: epTitle,
-        posterUrl: poster
+        posterUrl: poster,
       ),
     );
     if (key != null) {
-      await database.deleteByUid('comic:$sourceKey:$comicId');
+      await dao.deleteByUid('comic:$sourceKey:$comicId');
     }
   }
 
@@ -109,7 +111,7 @@ class LibraryRepository {
     NovelProgress? progress,
   }) async {
     if (sourceKey.isEmpty || bookId.isEmpty || chapterId.isEmpty) return;
-    await database.savePlay(
+    await dao.savePlay(
       LibraryPlayUpdate(
         uid: bangumiId == null ? 'novel:$sourceKey:$bookId' : '$bangumiId',
         type: type,
@@ -120,25 +122,36 @@ class LibraryRepository {
         lastUnitId: chapterId,
         lastUnitTitle: chapterTitle,
         posterUrl: posterUrl,
-        playParamsJson:
-            progress == null ? null : jsonEncode(progress.toJson()),
+        playParamsJson: progress == null ? null : jsonEncode(progress.toJson()),
       ),
     );
   }
 
   Future<List<LibraryResume>> recentPlays({int limit = 12}) =>
-      database.recentPlays(limit: limit);
+      dao.recentPlays(limit: limit);
 
-  Future<LibraryResume?> findAnime(int bangumiId) =>
-      database.findAnime(bangumiId);
+  // ── 追更 ────────────────────────────────────────────
+
+  /// 收藏/追更 feed（有更新的排最前）
+  Future<List<LibraryResume>> followFeed({int limit = 200}) =>
+      dao.followFeed(limit: limit);
+
+  /// 追更：按 uid 读一行（详情页批注用）
+  Future<LibraryResume?> findFollow(String uid) => dao.findFollow(uid);
+
+  /// 追更：写入一次检查结果（只动追更列）
+  Future<void> saveFollowState(LibraryFollowState state) =>
+      dao.saveFollowState(state);
+
+  Future<LibraryResume?> findAnime(int bangumiId) => dao.findAnime(bangumiId);
 
   Future<LibraryResume?> findComic({
     required String sourceKey,
     required String comicId,
-  }) => database.findComic(sourceKey: sourceKey, comicId: comicId);
+  }) => dao.findComic(sourceKey: sourceKey, comicId: comicId);
 
   Future<LibraryResume?> findNovel({
     required String sourceKey,
     required String bookId,
-  }) => database.findNovel(sourceKey: sourceKey, bookId: bookId);
+  }) => dao.findNovel(sourceKey: sourceKey, bookId: bookId);
 }

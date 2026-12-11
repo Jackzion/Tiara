@@ -2,58 +2,43 @@ import 'package:drift/drift.dart';
 import 'package:movies/data/database/drift/anime_database.dart';
 import 'package:movies/data/database/models/gallery_models.dart';
 
-/// 图库索引表的 SQL 实现。
+/// 图库索引表的 drift 实现（全部 typed 查询，不写裸 SQL）。
 ///
-/// 刻意不走 drift 的 table 声明：新增一张表要重跑 build_runner 生成
-/// `anime_database.g.dart`，而图库只用到简单聚合/分页，手写 SQL 更轻，
-/// 也不用把 9 个方法塞进 `IDatabase`。建表语句放在 `AnimeDatabase` 的迁移里，
-/// 与 schemaVersion 一起管理。
+/// 注意两套 select API 的差异（drift 2.35）：
+/// - `selectOnly(...)` → `SelectStatement`：`where(Expression)`、`orderBy(List<OrderingTerm>)`
+/// - `select(...)`     → `SimpleSelectStatement`：`where((t) => …)`、`orderBy([(t) => …])`
 class GalleryDao implements GalleryStore {
   GalleryDao(this._db);
 
   final AnimeDatabase _db;
 
+  $GalleryImageTable get _t => _db.galleryImage;
+
   @override
   Future<List<GalleryWork>> works({String? query, GalleryKind? kind}) async {
-    final where = <String>[];
-    final vars = <Variable<Object>>[];
+    final fileCount = countAll();
+    final maxBangumi = _t.bangumiId.max();
+    final lastSaved = _t.savedAt.max();
 
-    if (kind != null) {
-      where.add('kind = ?');
-      vars.add(Variable.withString(kind.dir));
-    }
-    final keyword = _like(query);
-    if (keyword != null) {
-      where.add(
-        '(work_title LIKE ? OR file_name LIKE ? OR CAST(bangumi_id AS TEXT) LIKE ?)',
-      );
-      vars.addAll([
-        Variable.withString(keyword),
-        Variable.withString(keyword),
-        Variable.withString(keyword),
+    final builder = _db.selectOnly(_t)
+      ..addColumns([_t.kind, _t.workTitle, maxBangumi, fileCount, lastSaved])
+      ..groupBy([_t.kind, _t.workTitle])
+      ..orderBy([
+        OrderingTerm.asc(_t.kind),
+        OrderingTerm.asc(_t.workTitle.collate(Collate.noCase)),
       ]);
-    }
+    final filter = _filter(kind: kind, search: query);
+    if (filter != null) builder.where(filter);
 
-    final rows = await _db.customSelect('''
-SELECT kind,
-       work_title,
-       MAX(bangumi_id) AS bangumi_id,
-       COUNT(*)        AS file_count,
-       MAX(saved_at)   AS last_at
-FROM gallery_image
-${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'}
-GROUP BY kind, work_title
-ORDER BY kind ASC, work_title COLLATE NOCASE ASC
-''', variables: vars).get();
-
+    final rows = await builder.get();
     return [
       for (final row in rows)
         GalleryWork(
-          kind: GalleryKind.fromDir(row.data['kind'] as String),
-          workTitle: row.data['work_title'] as String,
-          bangumiId: row.data['bangumi_id'] as int?,
-          fileCount: row.data['file_count'] as int,
-          lastSavedAt: _dateTime(row.data['last_at']),
+          kind: GalleryKind.fromDir(row.read(_t.kind)!),
+          workTitle: row.read(_t.workTitle)!,
+          bangumiId: row.read(maxBangumi),
+          fileCount: row.read(fileCount) ?? 0,
+          lastSavedAt: row.read(lastSaved),
         ),
     ];
   }
@@ -63,29 +48,25 @@ ORDER BY kind ASC, work_title COLLATE NOCASE ASC
     required GalleryKind kind,
     required String workTitle,
   }) async {
-    final rows = await _db
-        .customSelect(
-          '''
-SELECT chapter_title,
-       COUNT(*)      AS file_count,
-       MIN(page_index) AS first_page
-FROM gallery_image
-WHERE kind = ? AND work_title = ?
-GROUP BY chapter_title
-ORDER BY first_page ASC, chapter_title COLLATE NOCASE ASC
-''',
-          variables: [
-            Variable.withString(kind.dir),
-            Variable.withString(workTitle),
-          ],
-        )
-        .get();
+    final fileCount = countAll();
+    final firstPage = _t.pageIndex.min();
+
+    final rows =
+        await (_db.selectOnly(_t)
+              ..addColumns([_t.chapterTitle, fileCount, firstPage])
+              ..where(_t.kind.equals(kind.dir) & _t.workTitle.equals(workTitle))
+              ..groupBy([_t.chapterTitle])
+              ..orderBy([
+                OrderingTerm.asc(firstPage),
+                OrderingTerm.asc(_t.chapterTitle.collate(Collate.noCase)),
+              ]))
+            .get();
 
     return [
       for (final row in rows)
         GalleryChapter(
-          chapterTitle: row.data['chapter_title'] as String?,
-          fileCount: row.data['file_count'] as int,
+          chapterTitle: row.read(_t.chapterTitle),
+          fileCount: row.read(fileCount) ?? 0,
         ),
     ];
   }
@@ -99,83 +80,45 @@ ORDER BY first_page ASC, chapter_title COLLATE NOCASE ASC
     int limit = 24,
     int offset = 0,
   }) async {
-    final where = <String>[];
-    final vars = <Variable<Object>>[];
+    final filter = _filter(
+      kind: kind,
+      workTitle: workTitle,
+      chapterTitle: chapterTitle,
+      search: query,
+    );
 
-    if (kind != null) {
-      where.add('kind = ?');
-      vars.add(Variable.withString(kind.dir));
-    }
-    if (workTitle != null) {
-      where.add('work_title = ?');
-      vars.add(Variable.withString(workTitle));
-    }
-    if (chapterTitle != null) {
-      // null 表示「未分类」
-      if (chapterTitle.isEmpty) {
-        where.add('(chapter_title IS NULL OR chapter_title = \'\')');
-      } else {
-        where.add('chapter_title = ?');
-        vars.add(Variable.withString(chapterTitle));
-      }
-    }
-    final keyword = _like(query);
-    if (keyword != null) {
-      where.add(
-        '(work_title LIKE ? OR file_name LIKE ? OR CAST(bangumi_id AS TEXT) LIKE ?)',
-      );
-      vars.addAll([
-        Variable.withString(keyword),
-        Variable.withString(keyword),
-        Variable.withString(keyword),
-      ]);
-    }
-    final whereSql = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
+    final total = countAll();
+    final countBuilder = _db.selectOnly(_t)..addColumns([total]);
+    if (filter != null) countBuilder.where(filter);
+    final countRow = await countBuilder.getSingle();
+    final totalCount = countRow.read(total) ?? 0;
+    if (totalCount == 0) return GalleryPage.empty;
 
-    final countRow = await _db
-        .customSelect(
-          'SELECT COUNT(*) AS c FROM gallery_image $whereSql',
-          variables: vars,
-        )
-        .getSingle();
-    final total = (countRow.data['c'] as int?) ?? 0;
-    if (total == 0) {
-      return GalleryPage.empty;
-    }
+    final builder = _db.select(_t)
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.workTitle.collate(Collate.noCase)),
+        (t) => OrderingTerm.asc(t.chapterTitle.collate(Collate.noCase)),
+        (t) => OrderingTerm.asc(t.pageIndex),
+        (t) => OrderingTerm.asc(t.fileName),
+      ])
+      ..limit(limit, offset: offset);
+    if (filter != null) builder.where((_) => filter);
 
-    final rows = await _db
-        .customSelect(
-          '''
-SELECT path, kind, work_title, chapter_title, page_index, bangumi_id,
-       file_name, bytes, saved_at
-FROM gallery_image
-$whereSql
-ORDER BY work_title COLLATE NOCASE ASC, chapter_title COLLATE NOCASE ASC,
-         page_index ASC, file_name ASC
-LIMIT ? OFFSET ?
-''',
-          variables: [
-            ...vars,
-            Variable.withInt(limit),
-            Variable.withInt(offset),
-          ],
-        )
-        .get();
-
+    final rows = await builder.get();
     return GalleryPage(
-      total: total,
+      total: totalCount,
       items: [
         for (final row in rows)
           GalleryImageRow(
-            path: row.data['path'] as String,
-            kind: GalleryKind.fromDir(row.data['kind'] as String),
-            workTitle: row.data['work_title'] as String,
-            chapterTitle: row.data['chapter_title'] as String?,
-            pageIndex: (row.data['page_index'] as int?) ?? 0,
-            bangumiId: row.data['bangumi_id'] as int?,
-            fileName: row.data['file_name'] as String,
-            bytes: (row.data['bytes'] as int?) ?? 0,
-            savedAt: _dateTime(row.data['saved_at']) ?? DateTime(1970),
+            path: row.path,
+            kind: GalleryKind.fromDir(row.kind),
+            workTitle: row.workTitle,
+            chapterTitle: row.chapterTitle,
+            pageIndex: row.pageIndex,
+            bangumiId: row.bangumiId,
+            fileName: row.fileName,
+            bytes: row.bytes,
+            savedAt: row.savedAt,
           ),
       ],
     );
@@ -183,55 +126,46 @@ LIMIT ? OFFSET ?
 
   @override
   Future<GalleryStats> stats() async {
-    final row = await _db.customSelect('''
-SELECT COUNT(*)                          AS file_count,
-       COALESCE(SUM(bytes), 0)            AS total_bytes,
-       COUNT(DISTINCT kind || '/' || work_title) AS work_count
-FROM gallery_image
-''').getSingle();
+    final fileCount = countAll();
+    final totalBytes = _t.bytes.sum();
+    final row = await (_db.selectOnly(
+      _t,
+    )..addColumns([fileCount, totalBytes])).getSingle();
+
     return GalleryStats(
-      workCount: (row.data['work_count'] as int?) ?? 0,
-      fileCount: (row.data['file_count'] as int?) ?? 0,
-      totalBytes: (row.data['total_bytes'] as int?) ?? 0,
+      // 作品数 = group by(kind, work_title) 的组数
+      workCount: (await works()).length,
+      fileCount: row.read(fileCount) ?? 0,
+      totalBytes: row.read(totalBytes) ?? 0,
     );
   }
 
   @override
   Future<Set<String>> indexedPaths() async {
-    final rows = await _db.customSelect('SELECT path FROM gallery_image').get();
-    return {for (final row in rows) row.data['path'] as String};
+    final rows = await (_db.selectOnly(_t)..addColumns([_t.path])).get();
+    return {
+      for (final row in rows)
+        if (row.read(_t.path) != null) row.read(_t.path)!,
+    };
   }
 
   @override
   Future<void> upsert(GalleryImageRow row) async {
-    await _db.customStatement(
-      '''
-INSERT INTO gallery_image
-  (path, kind, work_title, chapter_title, page_index, bangumi_id,
-   file_name, bytes, saved_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(path) DO UPDATE SET
-  kind = excluded.kind,
-  work_title = excluded.work_title,
-  chapter_title = excluded.chapter_title,
-  page_index = excluded.page_index,
-  bangumi_id = excluded.bangumi_id,
-  file_name = excluded.file_name,
-  bytes = excluded.bytes,
-  saved_at = excluded.saved_at
-''',
-      [
-        row.path,
-        row.kind.dir,
-        row.workTitle,
-        row.chapterTitle,
-        row.pageIndex,
-        row.bangumiId,
-        row.fileName,
-        row.bytes,
-        row.savedAt.millisecondsSinceEpoch ~/ 1000,
-      ],
-    );
+    await _db
+        .into(_t)
+        .insertOnConflictUpdate(
+          GalleryImageCompanion.insert(
+            path: row.path,
+            kind: row.kind.dir,
+            workTitle: row.workTitle,
+            chapterTitle: Value(row.chapterTitle),
+            pageIndex: Value(row.pageIndex),
+            bangumiId: Value(row.bangumiId),
+            fileName: row.fileName,
+            bytes: Value(row.bytes),
+            savedAt: row.savedAt,
+          ),
+        );
   }
 
   @override
@@ -248,38 +182,74 @@ ON CONFLICT(path) DO UPDATE SET
         start,
         start + batch > list.length ? list.length : start + batch,
       );
-      final marks = List.filled(chunk.length, '?').join(',');
-      await _db.customStatement(
-        'DELETE FROM gallery_image WHERE path IN ($marks)',
-        chunk,
-      );
+      await (_db.delete(_t)..where((t) => t.path.isIn(chunk))).go();
     }
   }
 
   @override
   Future<Map<String, int>> libraryTitleToBangumiId() async {
-    final rows = await _db.customSelect('''
-SELECT title, MAX(bangumi_id) AS bangumi_id
-FROM library_entry
-WHERE bangumi_id IS NOT NULL
-GROUP BY title
-''').get();
+    final entry = _db.libraryEntry;
+    final maxBangumi = entry.bangumiId.max();
+    final rows =
+        await (_db.selectOnly(entry)
+              ..addColumns([entry.title, maxBangumi])
+              ..where(entry.bangumiId.isNotNull())
+              ..groupBy([entry.title]))
+            .get();
+
     return {
       for (final row in rows)
-        if (row.data['bangumi_id'] != null)
-          row.data['title'] as String: row.data['bangumi_id'] as int,
+        if (row.read(entry.title) != null && row.read(maxBangumi) != null)
+          row.read(entry.title)!: row.read(maxBangumi)!,
     };
   }
+
+  // ── 过滤条件（列表 / 计数 / 分页共用同一套）──────────────────────
+
+  Expression<bool>? _filter({
+    GalleryKind? kind,
+    String? workTitle,
+    String? chapterTitle,
+    String? search,
+  }) {
+    Expression<bool>? where;
+
+    if (kind != null) {
+      where = _and(where, _t.kind.equals(kind.dir));
+    }
+    if (workTitle != null) {
+      where = _and(where, _t.workTitle.equals(workTitle));
+    }
+    if (chapterTitle != null) {
+      // '' 表示「未分类」：chapter_title 为空串或 NULL
+      where = _and(
+        where,
+        chapterTitle.isEmpty
+            ? (_t.chapterTitle.isNull() | _t.chapterTitle.equals(''))
+            : _t.chapterTitle.equals(chapterTitle),
+      );
+    }
+    final keyword = _like(search);
+    if (keyword != null) {
+      // 与旧实现一致：作品名 / 文件名 / bangumi id 三路 LIKE
+      where = _and(
+        where,
+        _t.workTitle.like(keyword) |
+            _t.fileName.like(keyword) |
+            _t.bangumiId.cast<String>().like(keyword),
+      );
+    }
+    return where;
+  }
+
+  static Expression<bool> _and(
+    Expression<bool>? left,
+    Expression<bool> right,
+  ) => left == null ? right : (left & right);
 
   static String? _like(String? query) {
     final q = query?.trim();
     if (q == null || q.isEmpty) return null;
-    // 不转义 % 与 _：SQL 没声明 ESCAPE，转了反而匹配不到（含 `7.1_p004` 这类查询）
     return '%$q%';
-  }
-
-  static DateTime? _dateTime(Object? value) {
-    if (value is! int) return null;
-    return DateTime.fromMillisecondsSinceEpoch(value * 1000);
   }
 }

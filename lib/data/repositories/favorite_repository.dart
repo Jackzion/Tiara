@@ -1,12 +1,15 @@
-import 'package:movies/data/database/models/database_interface.dart';
+import 'package:movies/data/database/drift/library_entry_dao.dart';
 import 'package:movies/data/database/models/database_models.dart';
 import 'package:movies/data/models/anime.dart';
 
-/// 收藏仓库：收藏 CRUD + 内存缓存（供同步 isFavorite 使用）
+/// 收藏仓库：收藏 CRUD + 内存缓存（供同步 isFavorite 使用）。
+///
+/// 收藏就是 library_entry 里 `favorite = 1` 的行，写入/删除都走
+/// [LibraryEntryDao]；这里只加一层内存缓存，让 `isFavorite` 能同步调用。
 class FavoriteRepository {
-  FavoriteRepository({required this.database});
+  FavoriteRepository({required this.dao});
 
-  final IDatabase database;
+  final LibraryEntryDao dao;
 
   /// 收藏内存缓存
   List<DBFavorite> _favorites = [];
@@ -17,22 +20,12 @@ class FavoriteRepository {
   }
 
   Future<void> _reloadFavorites() async {
-    _favorites = await database.getFavorites();
-  }
-
-  /// 收藏列表流（来自数据库）
-  Stream<List<DBFavorite>> streamFavorites() {
-    return database.streamFavorites();
-  }
-
-  /// 读取全部收藏
-  Future<List<DBFavorite>> getFavorites() async {
-    return database.getFavorites();
+    _favorites = await dao.favorites();
   }
 
   /// 按行 ID 移除收藏
   Future<bool> removeFavorite(int id) async {
-    final ok = await database.removeFavorite(id);
+    final ok = await dao.removeFavorite(id);
     await _reloadFavorites();
     return ok;
   }
@@ -43,17 +36,15 @@ class FavoriteRepository {
   }
 
   /// 切换动漫收藏状态
-  Future toggleFavorite(Anime anime) async {
-    // 先从内存缓存中查找是否已收藏
+  Future<void> toggleFavorite(Anime anime) async {
     final index = _favorites.indexWhere((fav) => fav.animeId == anime.animeId);
-    // 如果已收藏，移除, 并刷新内存缓存
+    // 已收藏 → 删除；未收藏 → 写入（只存卡片上已有的字段）
     if (index != -1) {
-      await database.removeFavorite(_favorites[index].id);
+      await dao.removeFavorite(_favorites[index].id);
       await _reloadFavorites();
       return;
     }
-    // 如果未收藏，添加：卡片上已有标题/海报/评分/年份，收藏表也只存这些，
-    await database.saveFavorite(
+    await dao.saveFavorite(
       DBFavorite(
         id: anime.animeId,
         animeId: anime.animeId,

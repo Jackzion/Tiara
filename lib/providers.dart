@@ -5,8 +5,8 @@ import 'package:movies/data/api/anilist_api_service.dart';
 import 'package:movies/data/api/bangumi_api_service.dart';
 import 'package:movies/data/api/bangumi_next_api_service.dart';
 import 'package:movies/data/api/wenku8_api_service.dart';
-import 'package:movies/data/database/drift/drift_database.dart';
-import 'package:movies/data/database/models/database_interface.dart';
+import 'package:movies/data/database/drift/anime_database.dart';
+import 'package:movies/data/database/drift/dao_providers.dart';
 import 'package:movies/data/database/models/library_models.dart';
 import 'package:movies/data/models/comic_source.dart';
 import 'package:movies/data/repositories/anime_cache_repository.dart';
@@ -66,9 +66,13 @@ Future<Prefs> prefs(Ref ref) async {
   return Prefs(sharedPrefs);
 }
 
-/// Drift 数据库提供者
+/// Drift 数据库（唯一持有连接的地方；三个 DAO 都从这里取实例）
 @Riverpod(keepAlive: true)
-IDatabase driftDatabase(Ref ref) => DriftDatabase();
+AnimeDatabase animeDatabase(Ref ref) {
+  final database = AnimeDatabase();
+  ref.onDispose(database.close);
+  return database;
+}
 
 /// 动漫数据仓库提供者（取数 + 解析，无缓存）
 @Riverpod(keepAlive: true)
@@ -81,17 +85,17 @@ AnimeRepository animeRepository(Ref ref) => AnimeRepository(
 /// 收藏仓库提供者（收藏 CRUD + 内存缓存）
 @Riverpod(keepAlive: true)
 FavoriteRepository favoriteRepository(Ref ref) =>
-    FavoriteRepository(database: ref.read(driftDatabaseProvider));
+    FavoriteRepository(dao: ref.read(libraryEntryDaoProvider));
 
 /// 书库仓库（收藏 + 续看指针；与 FavoriteRepository 共用同一张 library_entry）
 @Riverpod(keepAlive: true)
 LibraryRepository libraryRepository(Ref ref) =>
-    LibraryRepository(database: ref.read(driftDatabaseProvider));
+    LibraryRepository(dao: ref.read(libraryEntryDaoProvider));
 
 /// 详情快照缓存（SWR 的本地一侧）
 @Riverpod(keepAlive: true)
 AnimeCacheRepository animeCacheRepository(Ref ref) => AnimeCacheRepository(
-  database: ref.read(driftDatabaseProvider),
+  dao: ref.read(subjectCacheDaoProvider),
   bangumiApiService: ref.read(bangumiApiServiceProvider),
   aniListApiService: ref.read(anilistApiServiceProvider),
   prefs: ref.read(prefsProvider.future),
@@ -199,9 +203,9 @@ NovelTextLoader novelTextLoader(Ref ref) => NovelTextLoader();
 /// 小说仓库：wenku8 主源 + 内置 Demo 兜底（与 comicRepository 对称）
 @Riverpod(keepAlive: true)
 NovelRepository novelRepository(Ref ref) => NovelRepository({
-      Wenku8Repository.sourceKey: Wenku8Repository(
-        ref.read(wenku8ApiServiceProvider),
-        ref.read(novelTextLoaderProvider),
-      ).asSource(),
-      DemoNovelSource.key: DemoNovelSource.create(),
-    });
+  Wenku8Repository.sourceKey: Wenku8Repository(
+    ref.read(wenku8ApiServiceProvider),
+    ref.read(novelTextLoaderProvider),
+  ).asSource(),
+  DemoNovelSource.key: DemoNovelSource.create(),
+});

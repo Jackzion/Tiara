@@ -42,6 +42,22 @@ class LibraryEntry extends Table {
 
   TextColumn get lastUnitTitle => text().nullable()();
 
+  // ── 追更（点开详情/阅读器时检查，写这一组）──
+  /// 源里最新总数：番=已播话数 / 漫画=话数 / 小说=章数
+  IntColumn get latestUnitCount => integer().nullable()();
+
+  /// 源里最新一话/章的 id
+  TextColumn get latestUnitId => text().nullable()();
+
+  /// 源里最新一话/章的名字（展示用）
+  TextColumn get latestUnitTitle => text().nullable()();
+
+  /// 上次检查时间（防重复检查）
+  DateTimeColumn get followCheckedAt => dateTime().nullable()();
+
+  /// 上次「发现更新」的时间（活性窗口：越新说明还在连载）
+  DateTimeColumn get followUpdatedAt => dateTime().nullable()();
+
   // ── 直接进入所需的上下文（只在选源/换集时写）──
   TextColumn get detailUrl => text().nullable()();
 
@@ -73,9 +89,40 @@ class SubjectCache extends Table {
   Set<Column> get primaryKey => {bangumiId};
 }
 
-@DriftDatabase(tables: [LibraryEntry, SubjectCache])
+/// 图库索引：一张落盘的图一行。
+///
+/// 只做聚合/分页查询，不参与业务写入；键是文件绝对路径（幂等 upsert）。
+@TableIndex(name: 'idx_gallery_kind_work', columns: {#kind, #workTitle})
+@TableIndex(name: 'idx_gallery_bangumi', columns: {#bangumiId})
+@TableIndex(name: 'idx_gallery_saved', columns: {#savedAt})
+class GalleryImage extends Table {
+  TextColumn get path => text()();
+
+  /// 'comic' / 'novel'（对应 GalleryKind.dir）
+  TextColumn get kind => text()();
+
+  TextColumn get workTitle => text()();
+
+  /// 空/NULL 表示「未分类」
+  TextColumn get chapterTitle => text().nullable()();
+
+  IntColumn get pageIndex => integer().withDefault(const Constant(0))();
+
+  IntColumn get bangumiId => integer().nullable()();
+
+  TextColumn get fileName => text()();
+
+  IntColumn get bytes => integer().withDefault(const Constant(0))();
+
+  DateTimeColumn get savedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {path};
+}
+
+@DriftDatabase(tables: [LibraryEntry, SubjectCache, GalleryImage])
 class AnimeDatabase extends _$AnimeDatabase {
-  /// driftDatabase 负责平台切换：
+  /// drift_flutter 的 `driftDatabase()` 负责平台切换：
   /// - 原生：文档目录下的 Animes.sqlite
   /// - Web：WASM + web/sqlite3.wasm、web/drift_worker.js
   AnimeDatabase()
@@ -92,47 +139,12 @@ class AnimeDatabase extends _$AnimeDatabase {
   AnimeDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
-
-  /// 图库索引表（手写 SQL，不进 drift 生成物）。
-  ///
-  /// 图库只做聚合/分页查询，没必要为它重跑 build_runner；建表与索引都在
-  /// 迁移里用 customStatement 完成，`IF NOT EXISTS` 保证幂等。
-  static const String galleryImageDdl = '''
-CREATE TABLE IF NOT EXISTS gallery_image (
-  path          TEXT    NOT NULL PRIMARY KEY,
-  kind          TEXT    NOT NULL,
-  work_title    TEXT    NOT NULL,
-  chapter_title TEXT    NULL,
-  page_index    INTEGER NOT NULL DEFAULT 0,
-  bangumi_id    INTEGER NULL,
-  file_name     TEXT    NOT NULL,
-  bytes         INTEGER NOT NULL DEFAULT 0,
-  saved_at      INTEGER NOT NULL
-)
-''';
-
-  static const List<String> galleryIndexDdl = [
-    'CREATE INDEX IF NOT EXISTS idx_gallery_kind_work '
-        'ON gallery_image(kind, work_title)',
-    'CREATE INDEX IF NOT EXISTS idx_gallery_bangumi '
-        'ON gallery_image(bangumi_id)',
-    'CREATE INDEX IF NOT EXISTS idx_gallery_saved '
-        'ON gallery_image(saved_at)',
-  ];
-
-  Future<void> _createGalleryTables() async {
-    await customStatement(galleryImageDdl);
-    for (final sql in galleryIndexDdl) {
-      await customStatement(sql);
-    }
-  }
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
-      await _createGalleryTables();
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -191,8 +203,20 @@ CREATE TABLE IF NOT EXISTS gallery_image (
         await customStatement('DROP TABLE library_entry_old');
       }
       if (from < 6) {
-        // 图库索引（纯新增表，不动 library_entry / subject_cache）
-        await _createGalleryTables();
+        // 图库索引表（v6 新增）。
+        //
+        // 只建表不建索引：drift 生成的 CREATE INDEX 没有 IF NOT EXISTS，
+        // 在老库上重放会撞名。索引只影响性能，`@TableIndex` 已在
+        // `createAll`（新装）里生效。
+        await m.createTable(galleryImage);
+      }
+      if (from < 7) {
+        // 追更五列（挂在书库行上，不新增表）。
+        await m.addColumn(libraryEntry, libraryEntry.latestUnitCount);
+        await m.addColumn(libraryEntry, libraryEntry.latestUnitId);
+        await m.addColumn(libraryEntry, libraryEntry.latestUnitTitle);
+        await m.addColumn(libraryEntry, libraryEntry.followCheckedAt);
+        await m.addColumn(libraryEntry, libraryEntry.followUpdatedAt);
       }
     },
   );
