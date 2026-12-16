@@ -231,6 +231,8 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
         return '评分';
       case Sorting.year:
         return '年份';
+      case Sorting.heat:
+        return '热度';
     }
   }
 
@@ -378,7 +380,7 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
         const SizedBox(height: 8), // 可选：增加一点顶部间距
         ArchiveFocusPager(
           page: pageState.page,
-          totalPages: (pageState.total / 10).ceil(),
+          totalPages: (pageState.total / pageState.pageSize).ceil(),
           onPageChanged: (int page) {
             ref.read(genreControllerProvider.notifier).setPage(page);
           },
@@ -409,6 +411,9 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
         copy.sort(
           (a, b) => (b.aired?.year ?? -1).compareTo(a.aired?.year ?? -1),
         );
+      case Sorting.heat:
+        // 服务端已按热度（Next trends / v0 heat）排序，保持返回顺序
+        return copy;
     }
     return copy;
   }

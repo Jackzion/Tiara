@@ -43,7 +43,7 @@ class GenrePageState {
     this.typeFilter = SubjectTypeFilter.all,
     this.page = 1,
     this.total = 0,
-    this.isLoading = false
+    this.isLoading = false,
   });
 
   /// 类型 chip 状态列表
@@ -74,7 +74,17 @@ class GenrePageState {
   final int page;
   final int total;
 
-  /// isLoading ? 
+  /// 每页条数（根据当前条件派生，不存进状态）：
+  /// 热度 + 无关键词 + 具体分类走 Next 浏览（24 条/页），其余走 v0 搜索（10 条/页）
+  int get pageSize {
+    final nextTrends =
+        selectedSort == Sorting.heat &&
+        keyword.trim().isEmpty &&
+        typeFilter != SubjectTypeFilter.all;
+    return nextTrends ? nextBrowsePageSize : animeSearchPageSize;
+  }
+
+  /// isLoading ?
   final bool isLoading;
 
   GenrePageState copyWith({
@@ -86,7 +96,7 @@ class GenrePageState {
     SubjectTypeFilter? typeFilter,
     int? page,
     int? total,
-    bool? isLoading
+    bool? isLoading,
   }) {
     return GenrePageState(
       genreStates: genreStates ?? this.genreStates,
@@ -108,6 +118,10 @@ class GenrePageState {
 class GenreController extends _$GenreController {
   /// 已消费的跨页请求序号（幂等：同序号只应用一次）
   int _appliedSeq = 0;
+
+  /// 搜索请求序号：只应用最新一次搜索的结果，避免切换排序/关键词时旧响应覆盖新结果。
+  /// 允许为空：热重载时旧 controller 实例尚未初始化该字段。
+  int? _searchSeq;
 
   @override
   Future<GenrePageState> build() async {
@@ -160,10 +174,7 @@ class GenreController extends _$GenreController {
       );
     }
     // set type filter
-    pageState = pageState.copyWith(
-      typeFilter: request.typeFilter,
-      page: 0,
-    );
+    pageState = pageState.copyWith(typeFilter: request.typeFilter, page: 0);
     state = AsyncData(pageState);
     return search();
   }
@@ -219,13 +230,32 @@ class GenreController extends _$GenreController {
   /// 已选中的类型名
   List<String> selectedNames() => state.value?.selectedNames() ?? const [];
 
-  /// 切换排序方式
-  void setSort(Sorting sorting) {
-    state = AsyncData(state.value!.copyWith(selectedSort: sorting));
+  /// 切换排序方式。
+  /// 热度排序的数据源/服务端排序与其它排序不同（Next trends 或 v0 sort=heat），
+  /// 切换进/出热度时重置页码并重新请求；其它排序仍只做本地重排。
+  Future<bool> setSort(Sorting sorting) async {
+    final current = state.value;
+    if (current == null || current.selectedSort == sorting) {
+      return false;
+    }
+    final needsSearch =
+        current.selectedSort == Sorting.heat || sorting == Sorting.heat;
+    state = AsyncData(
+      current.copyWith(
+        selectedSort: sorting,
+        page: needsSearch ? 0 : current.page,
+      ),
+    );
+    if (!needsSearch) {
+      return false;
+    }
+    return search();
   }
 
   /// 按当前 keyword + 已选 chip + 外部 tag 搜索并刷新结果
   Future<bool> search() async {
+    final seq = (_searchSeq ?? 0) + 1;
+    _searchSeq = seq;
     final requestState = state.value!;
     final query = requestState.keyword.trim();
     final page = requestState.page;
@@ -245,27 +275,43 @@ class GenreController extends _$GenreController {
     for (final tag in requestState.externalTags) {
       addTag(tag);
     }
-    if (query.isEmpty && selectedTags.isEmpty) {
+    // 热度 + 无关键词 + 具体分类：走 Next 的月度趋势（全部分类无 Next 对应 type）
+    final queryNextTrends =
+        requestState.selectedSort == Sorting.heat &&
+        query.isEmpty &&
+        requestState.typeFilter != SubjectTypeFilter.all;
+    if (query.isEmpty && selectedTags.isEmpty && !queryNextTrends) {
       // 空条件不打请求；但要把可能残留的加载态收掉，否则进度条会一直滑
-      if (requestState.isLoading) {
-        state = AsyncData(requestState.copyWith(isLoading: false));
-      }
+      state = AsyncData(
+        requestState.copyWith(
+          currentAnimeList: const [],
+          total: 0,
+          isLoading: false,
+        ),
+      );
       return false;
     }
 
     // 进入加载态：UI 显示不确定进度条（不断滑动），旧结果继续留在屏幕上
     state = AsyncData(requestState.copyWith(isLoading: true));
 
-    // 搜索动漫
-    final searchResult = await ref
-        .read(animeRepositoryProvider)
-        .searchAnimes(
-          query,
-          page,
-          selectedTags.isEmpty ? null : selectedTags,
-          typeFilter: requestState.typeFilter,
-        );
-    if (!ref.mounted) {
+    // 搜索动漫：热度无关键词走 Next；其余（含有关键词）仍走 v0
+    final repo = ref.read(animeRepositoryProvider);
+    final searchResult = queryNextTrends
+        ? await repo.browseTrendingAnimes(
+            nextApiService: ref.read(bangumiNextApiServiceProvider),
+            typeFilter: requestState.typeFilter,
+            page: page,
+            tags: selectedTags.isEmpty ? null : selectedTags,
+          )
+        : await repo.searchAnimes(
+            query,
+            page,
+            selectedTags.isEmpty ? null : selectedTags,
+            typeFilter: requestState.typeFilter,
+            sort: requestState.selectedSort == Sorting.heat ? 'heat' : null,
+          );
+    if (!ref.mounted || seq != _searchSeq) {
       return true;
     }
     // 用请求前的快照会把那些改动覆盖掉

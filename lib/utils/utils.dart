@@ -41,7 +41,11 @@ enum Sorting {
   aToz(name: 'A-Z'),
   zToa(name: 'Z-A'),
   rating(name: 'Rating'),
-  year(name: 'Year');
+  year(name: 'Year'),
+
+  /// 热度：分类页无关键词时走 Next `/p1/subjects?sort=trends`，
+  /// 有关键词时仍走 v0 search（sort=heat，按收藏人数）。
+  heat(name: 'Heat');
 
   const Sorting({required this.name});
   final String name;
