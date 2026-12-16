@@ -1,7 +1,7 @@
 # Pre-run preparation for Windows debug builds.
 #
 # Why this exists:
-#  1) movies.exe can outlive a debug session: closing the terminal or killing
+#  1) tiara.exe can outlive a debug session: closing the terminal or killing
 #     the flutter tool detaches the app instead of stopping it (a normal window
 #     close does exit, see SetQuitOnClose in windows/runner/main.cpp). The
 #     leftover keeps runner\Debug\*.dll mapped, so the next MSBuild cannot
@@ -25,7 +25,7 @@ $root = Split-Path -Parent $PSScriptRoot
 #    Shared with the CMake PRE_BUILD hook so both paths behave the same:
 #    graceful close, then force-kill the tree, then wait until the image files
 #    are actually released.
-& (Join-Path $PSScriptRoot 'kill-stale-app.ps1') -ExeName movies
+& (Join-Path $PSScriptRoot 'kill-stale-app.ps1') -ExeName tiara
 if ($LASTEXITCODE -ne 0) {
     exit 1
 }

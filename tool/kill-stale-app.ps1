@@ -1,5 +1,5 @@
 # Stop a leftover app instance so the next Windows build can replace
-# runner\<Config>\*.dll (MSB3021 / MSB3027, "locked by movies.exe").
+# runner\<Config>\*.dll (MSB3021 / MSB3027, "locked by tiara.exe").
 #
 # Why a script instead of a one-liner:
 #   * Stop-Process alone leaves the process tree (WebView2 children) behind and
@@ -22,7 +22,7 @@
 
 [CmdletBinding()]
 param(
-    [string]$ExeName = 'movies',
+    [string]$ExeName = 'tiara',
     [int]$GracefulWaitMs = 3000,
     [int]$ForceWaitMs = 6000,
     [switch]$Quiet
