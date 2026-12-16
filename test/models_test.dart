@@ -4,6 +4,8 @@ import 'package:movies/data/models/anime_character.dart';
 import 'package:movies/data/models/anime_details.dart';
 import 'package:movies/data/models/anime_extras.dart';
 import 'package:movies/data/models/anime_trailer.dart';
+import 'package:movies/state/genre_controller.dart';
+import 'package:movies/utils/utils.dart';
 
 void main() {
   group('Anime.fromBangumi', () {
@@ -60,6 +62,92 @@ void main() {
     });
   });
 
+  group('Anime.fromNextSubject', () {
+    test('解析 Next SlimSubject（动画）', () {
+      final anime = Anime.fromNextSubject({
+        'id': 554779,
+        'name': '生徒会にも穴はある！',
+        'nameCN': '学生会也有洞！',
+        'type': 2,
+        'info': '12话 / 2026年10月3日 / 龍輪直征 / むちまろ / 今村亮',
+        'rating': {'rank': 395, 'score': 7.82, 'total': 4385},
+        'platform': {'id': 1, 'type': 'TV'},
+        'images': {'large': 'https://lain.bgm.tv/pic/cover/l/x.jpg'},
+      });
+
+      expect(anime.bangumiId, 554779);
+      expect(anime.title, '学生会也有洞！');
+      expect(anime.titleJapanese, '生徒会にも穴はある！');
+      expect(anime.image, 'https://lain.bgm.tv/pic/cover/l/x.jpg');
+      expect(anime.aired, DateTime(2026, 10, 3));
+      expect(anime.episodes, 12);
+      expect(anime.score, 7.82);
+      expect(anime.rank, 395);
+      expect(anime.type, 'TV');
+      expect(anime.subjectType, 2);
+    });
+
+    test('解析 Next SlimSubject（书籍：ISO 日期与话数）', () {
+      final anime = Anime.fromNextSubject({
+        'id': 41437,
+        'name': 'スピリットサークル',
+        'nameCN': '魂环',
+        'type': 1,
+        'info': '45话 / 2012-12-10 / 水上悟志 / 少年画報社',
+        'rating': {'rank': 188, 'score': 8.35},
+        'platform': {'id': 1001, 'type': 'Comic'},
+        'images': {'large': 'https://lain.bgm.tv/pic/cover/l/y.jpg'},
+      });
+
+      expect(anime.aired, DateTime(2012, 12, 10));
+      expect(anime.episodes, 45);
+      expect(anime.subjectType, 1);
+      expect(anime.type, 'Comic');
+    });
+
+    test('info 无话数/日期时不报错', () {
+      final anime = Anime.fromNextSubject({
+        'id': 1,
+        'name': 'Test',
+        'nameCN': '',
+        'type': 2,
+        'info': '2026年10月3日 / 导演',
+      });
+
+      expect(anime.title, 'Test');
+      expect(anime.aired, DateTime(2026, 10, 3));
+      expect(anime.episodes, isNull);
+    });
+  });
+
+  group('GenrePageState.pageSize', () {
+    test('默认 v0 搜索 10 条/页', () {
+      expect(const GenrePageState().pageSize, 10);
+    });
+
+    test('热度 + 无关键词 + 具体分类走 Next 24 条/页', () {
+      const state = GenrePageState(
+        selectedSort: Sorting.heat,
+        typeFilter: SubjectTypeFilter.anime,
+      );
+      expect(state.pageSize, 24);
+    });
+
+    test('热度 + 关键词仍走 v0 10 条/页', () {
+      const state = GenrePageState(
+        selectedSort: Sorting.heat,
+        keyword: 'CLANNAD',
+        typeFilter: SubjectTypeFilter.anime,
+      );
+      expect(state.pageSize, 10);
+    });
+
+    test('热度 + 全部分类无法走 Next，仍 10 条/页', () {
+      const state = GenrePageState(selectedSort: Sorting.heat);
+      expect(state.pageSize, 10);
+    });
+  });
+
   group('AnimeDetails.fromBangumi', () {
     test('解析详情并提取标签（跳过年份/放送形式）', () {
       final details = AnimeDetails.fromBangumi({
@@ -90,8 +178,11 @@ void main() {
       expect(details.year, 2023);
       expect(details.episodes, 28);
       expect(details.members, 35);
-      expect(details.genres?.map((g) => g.name).toList(),
-          ['奇幻', 'MADHouse', '旅行']);
+      expect(details.genres?.map((g) => g.name).toList(), [
+        '奇幻',
+        'MADHouse',
+        '旅行',
+      ]);
       expect(details.genres?.map((g) => g.count).toList(), [338, 232, 219]);
     });
   });
@@ -149,14 +240,23 @@ void main() {
       });
       expect(trailer.youtubeId, 'OhNwckCLzis');
       expect(trailer.site, 'youtube');
-      expect(trailer.imageUrl, 'https://i.ytimg.com/vi/OhNwckCLzis/hqdefault.jpg');
+      expect(
+        trailer.imageUrl,
+        'https://i.ytimg.com/vi/OhNwckCLzis/hqdefault.jpg',
+      );
       expect(trailer.videoUrl, 'https://www.youtube.com/watch?v=OhNwckCLzis');
-      expect(trailer.thumbnailUrl, 'https://i.ytimg.com/vi/OhNwckCLzis/hqdefault.jpg');
+      expect(
+        trailer.thumbnailUrl,
+        'https://i.ytimg.com/vi/OhNwckCLzis/hqdefault.jpg',
+      );
     });
 
     test('无远端缩略图时按 YouTube ID 拼 hqdefault', () {
       const trailer = AnimeTrailer(title: 'PV', youtubeId: 'abc123');
-      expect(trailer.thumbnailUrl, 'https://img.youtube.com/vi/abc123/hqdefault.jpg');
+      expect(
+        trailer.thumbnailUrl,
+        'https://img.youtube.com/vi/abc123/hqdefault.jpg',
+      );
       expect(trailer.videoUrl, 'https://www.youtube.com/watch?v=abc123');
     });
 
