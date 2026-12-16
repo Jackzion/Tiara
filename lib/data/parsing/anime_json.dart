@@ -46,3 +46,42 @@ int? parseCollectionTotal(Map<String, dynamic>? collection) {
   }
   return hasValue ? total : null;
 }
+
+/// 解析 Bangumi Next `SlimSubject.info`（列表接口没有结构化日期/话数）。
+///
+/// 动画示例：`12话 / 2026年10月3日 / 导演 / ...`
+/// 书籍示例：`45话 / 2012-12-10 / 作者 / 出版社`
+/// 返回日期统一为 `YYYY-MM-DD`，便于再交给 [parseDate]。
+({String? date, int? episodes, int? vols}) parseNextSubjectInfo(String? info) {
+  if (info == null || info.trim().isEmpty) {
+    return (date: null, episodes: null, vols: null);
+  }
+  final firstSegment = info.split('/').first.trim();
+  final episodeMatch = RegExp(r'^(?:全)?(\d+)\s*话$').firstMatch(firstSegment);
+  final volMatch = RegExp(r'^(?:全)?(\d+)\s*卷$').firstMatch(firstSegment);
+
+  String? date;
+  // 按片段顺序找第一个日期，避免误取后面作者/备注里的日期
+  for (final segment in info.split('/')) {
+    final iso = RegExp(r'\d{4}-\d{2}-\d{2}').firstMatch(segment);
+    if (iso != null) {
+      date = iso.group(0);
+      break;
+    }
+    final cn = RegExp(r'(\d{4})年(\d{1,2})月(\d{1,2})日').firstMatch(segment);
+    if (cn != null) {
+      final month = cn.group(2)!.padLeft(2, '0');
+      final day = cn.group(3)!.padLeft(2, '0');
+      date = '${cn.group(1)}-$month-$day';
+      break;
+    }
+  }
+
+  return (
+    date: date,
+    episodes: episodeMatch == null
+        ? null
+        : int.tryParse(episodeMatch.group(1)!),
+    vols: volMatch == null ? null : int.tryParse(volMatch.group(1)!),
+  );
+}

@@ -30,6 +30,12 @@ String youtubeUrlFromId(String videoId) {
   return 'https://www.youtube.com/watch?v=$videoId';
 }
 
+/// Bangumi v0 搜索结果每页条数
+const int animeSearchPageSize = 10;
+
+/// Bangumi Next `/p1/subjects` 浏览接口每页固定条数（只支持 page，没有 limit）
+const int nextBrowsePageSize = 24;
+
 /// 排序方式枚举
 enum Sorting {
   aToz(name: 'A-Z'),

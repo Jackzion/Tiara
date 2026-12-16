@@ -1,12 +1,15 @@
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/api/anilist_api_service.dart';
 import 'package:movies/data/api/bangumi_api_service.dart';
+import 'package:movies/data/api/bangumi_next_api_service.dart';
 import 'package:movies/data/models/anime.dart';
 import 'package:movies/data/models/calendar_day.dart';
 import 'package:movies/data/models/genre.dart';
+import 'package:movies/data/parsing/anime_json.dart';
 import 'package:movies/data/parsing/search_result_parser.dart';
 import 'package:movies/data/repositories/anime_cache_repository.dart';
 import 'package:movies/state/genre_controller.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 动漫数据仓库
 /// 只负责「取数 + 解析」；缓存统一在 AnimeCacheRepository（DB）
@@ -164,19 +167,22 @@ class AnimeRepository {
   }
 
   /// 搜索动漫
+  /// [sort] 透传给 Bangumi v0：heat = 收藏人数（仅分类页热度排序时传）
   Future<BangumiSearchResult?> searchAnimes(
     String query,
     int page,
     List<String>? tags, {
     SubjectTypeFilter typeFilter = SubjectTypeFilter.all,
+    String? sort,
   }) async {
     try {
       final response = await bangumiApiService.searchSubjects(
         keyword: query,
-        limit: 10,
+        limit: animeSearchPageSize,
         tags: tags,
-        offset: page * 10,
+        offset: page * animeSearchPageSize,
         typeFilter: typeFilter,
+        sort: sort,
       );
       if (response.statusCode == 200) {
         return BangumiSearchResult(
@@ -192,12 +198,63 @@ class AnimeRepository {
     }
   }
 
+  /// 分类页「热度」无关键词浏览：走 Next `/p1/subjects?sort=trends`（近 30 天热度）。
+  ///
+  /// Next 的 type 必填，所以「全部」分类（[SubjectTypeFilter.all]）没有对应请求，
+  /// 返回 null 由调用方回退 v0。
+  /// 分类映射：动画 type=2（不加平台 cat，保持现有 type=2 范围）；
+  /// 漫画 type=1&cat=1001、小说 type=1&cat=1002（对应平台分类）。
+  Future<BangumiSearchResult?> browseTrendingAnimes({
+    required BangumiNextApiService nextApiService,
+    required SubjectTypeFilter typeFilter,
+    required int page,
+    List<String>? tags,
+  }) async {
+    final type = typeFilter.types.isEmpty ? null : typeFilter.types.first;
+    if (type == null) {
+      return null;
+    }
+    final cat = switch (typeFilter) {
+      SubjectTypeFilter.comic => 1001,
+      SubjectTypeFilter.novel => 1002,
+      _ => null,
+    };
+    try {
+      final response = await nextApiService.browseSubjects(
+        type: type,
+        sort: 'trends',
+        page: page + 1,
+        cat: cat,
+        tags: tags,
+        tagsCat: tags != null && tags.isNotEmpty ? 'subject' : null,
+      );
+      if (response.statusCode == 200) {
+        final data = response.data;
+        if (data is! Map<String, dynamic>) {
+          return null;
+        }
+        // 注意：page 分页接口的 total 是总页数（不是总条数）
+        final totalPages = parseInt(data['total']) ?? 0;
+        return BangumiSearchResult(
+          totalPages * nextBrowsePageSize,
+          parseNextSearchResults(data),
+        );
+      }
+      logError('Failed to browse trending anime: ${response.statusCode}');
+      return null;
+    } catch (e) {
+      logError('Error browsing trending anime: $e');
+      return null;
+    }
+  }
+
   /// 确保动漫的补充数据已加载（横幅 / 简介）
   /// 走 AnimeCacheRepository：命中 subject_cache 时零网络
 }
 
 /// 搜索条目结果
 class BangumiSearchResult {
+  /// 总条数
   final int total;
   final List<Anime> animeList;
 

@@ -80,6 +80,35 @@ class Anime {
     );
   }
 
+  /// 从 Bangumi Next `SlimSubject`（`/p1/subjects`、`/p1/trending/subjects`）构造。
+  /// 列表接口没有 summary/date 等结构化字段，日期与话数从 `info` 文本解析。
+  factory Anime.fromNextSubject(Map<String, dynamic> json) {
+    final images = json['images'] as Map<String, dynamic>?;
+    final rating = json['rating'] as Map<String, dynamic>?;
+    final platform = json['platform'] as Map<String, dynamic>?;
+    final nameCn = json['nameCN'] as String?;
+    final name = json['name'] as String?;
+    final info = parseNextSubjectInfo(json['info'] as String?);
+    return Anime(
+      bangumiId: parseInt(json['id']) ?? 0,
+      title: (nameCn != null && nameCn.isNotEmpty) ? nameCn : name,
+      titleJapanese: name,
+      image:
+          images?['large'] as String? ??
+          images?['common'] as String? ??
+          images?['medium'] as String? ??
+          images?['small'] as String? ??
+          '',
+      aired: parseDate(info.date),
+      score: parseDouble(rating?['score']),
+      rank: parseInt(rating?['rank']),
+      episodes: info.episodes,
+      type: platform?['type'] as String?,
+      subjectType: parseInt(json['type']),
+      vols: info.vols,
+    );
+  }
+
   /// 动漫 ID（即 Bangumi 条目 ID）
   int get animeId => bangumiId;
 

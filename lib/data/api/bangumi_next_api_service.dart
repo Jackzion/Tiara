@@ -26,16 +26,18 @@ class BangumiNextApiService {
 
   /// 构造函数，初始化 Dio
   BangumiNextApiService() {
-    dio = Dio(BaseOptions(
-      baseUrl: bangumiNextApiUrl,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 30),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'User-Agent': 'movies-app/1.0',
-      },
-    ));
+    dio = Dio(
+      BaseOptions(
+        baseUrl: bangumiNextApiUrl,
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 30),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'User-Agent': 'movies-app/1.0',
+        },
+      ),
+    );
 
     // 计时拦截器：所有请求自动打印耗时
     dio.interceptors.add(TimingInterceptor(tag: 'BangumiNext'));
@@ -61,14 +63,42 @@ class BangumiNextApiService {
     return _getWithFallback('/p1/characters/$id/comments');
   }
 
-  /// 按 [hosts] 顺序尝试，直到拿到「非错误信封」的响应；
+  /// 浏览条目（分类页「热度」排序）。
+  /// [sort] 支持 rank / trends / collects / date / title；trends = 近 30 天热度。
+  /// [cat] 为平台分类 id（动画 TV=1、书籍漫画=1001、小说=1002 等）。
+  /// [tagsCat] 为 meta（公共标签，默认）或 subject（用户标签）。
+  ///
+  /// 注意：`/p1/subjects` 是 Next 专属路由，api.bgm.tv 会返回 404 错误信封，
+  /// 因此这里只请求 next.bgm.tv，不再走主机兜底。
+  Future<Response> browseSubjects({
+    required int type,
+    required String sort,
+    int page = 1,
+    int? cat,
+    List<String>? tags,
+    String? tagsCat,
+  }) {
+    final query = <String, dynamic>{'type': type, 'sort': sort, 'page': page};
+    if (cat != null) query['cat'] = cat;
+    if (tags != null && tags.isNotEmpty) query['tags'] = tags;
+    if (tagsCat != null) query['tagsCat'] = tagsCat;
+    return _getWithFallback(
+      '/p1/subjects',
+      queryParameters: query,
+      hostsOverride: const [bangumiNextApiUrl],
+    );
+  }
+
+  /// 按 [hostsOverride] / [hosts] 顺序尝试，直到拿到「非错误信封」的响应；
   /// 全部失败时抛最后一次错误。
   Future<Response> _getWithFallback(
     String path, {
     Map<String, dynamic>? queryParameters,
+    List<String>? hostsOverride,
   }) async {
+    final candidates = hostsOverride ?? hosts;
     Object? lastError;
-    for (final host in hosts) {
+    for (final host in candidates) {
       await throttle.wait();
       try {
         final response = await dio.get(

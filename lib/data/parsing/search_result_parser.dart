@@ -15,6 +15,21 @@ List<Anime> parseSearchResults(dynamic data) {
       .toList();
 }
 
+/// 解析 Bangumi Next 条目浏览结果（`/p1/subjects`，SlimSubject）
+List<Anime> parseNextSearchResults(dynamic data) {
+  if (data is! Map<String, dynamic>) {
+    return [];
+  }
+  final items = data['data'];
+  if (items is! List<dynamic>) {
+    return [];
+  }
+  return items
+      .whereType<Map<String, dynamic>>()
+      .map(Anime.fromNextSubject)
+      .toList();
+}
+
 /// 提取条目的在看人数（放送日历排序用）
 int collectionDoing(Map<String, dynamic> json) {
   final collection = json['collection'] as Map<String, dynamic>?;
