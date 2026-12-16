@@ -127,7 +127,7 @@ class LibraryRepository {
     );
   }
 
-  Future<List<LibraryResume>> recentPlays({int limit = 12}) =>
+  Future<List<LibraryResume>> recentPlays({int limit = 8}) =>
       dao.recentPlays(limit: limit);
 
   // ── 追更 ────────────────────────────────────────────

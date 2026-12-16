@@ -287,6 +287,23 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
     // 本地书库里是否有「上次看到哪」；没有就一切照旧
     final resume = ref.watch(animeResumeProvider(widget.animeId)).value;
 
+    final genres = details.genres;
+    final tagSection = genres == null || genres.isEmpty
+        ? null
+        : AnimeTagSection(
+            genres: genres,
+            displayTitle: details.displayTitle,
+            onTagTap: (genre) {
+              final container = ProviderScope.containerOf(
+                context,
+                listen: false,
+              );
+              container.read(currentNavIndexProvider.notifier).goTo(1);
+              container.read(searchStateProvider.notifier).addTag(genre.name);
+              context.router.pop();
+            },
+          );
+
     final posterAndMeta = _buildPosterColumn(
       details,
       isWide: isWide,
@@ -294,7 +311,7 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
     );
     final overview = AnimeOverview(
       details: details,
-      // 宽屏两栏：标签贴到栏底，与左栏元信息共底
+      // 宽屏两栏：左海报 + 右简介/章节；标签区在两栏下方整宽铺开
       fillHeight: isWide,
       resume: resume,
       onResume: resume == null ? null : () => _resumePlay(resume, details),
@@ -332,12 +349,6 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
             break;
         }
       },
-      onTagTap: (genre) {
-        final container = ProviderScope.containerOf(context, listen: false);
-        container.read(currentNavIndexProvider.notifier).goTo(1);
-        container.read(searchStateProvider.notifier).addTag(genre.name);
-        context.router.pop();
-      },
     );
 
     if (!isWide) {
@@ -347,18 +358,25 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
           Center(child: posterAndMeta),
           const SizedBox(height: 24),
           overview,
+          if (tagSection != null) ...[const SizedBox(height: 28), tagSection],
         ],
       );
     }
 
     // 两栏自然高度、顶对齐（不强行等高）：IntrinsicHeight 对「Expanded +
     // 折行文本」询问内在尺寸时宽度与实际布局不一致，会持续溢出。
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 260, child: posterAndMeta),
-        const SizedBox(width: 36),
-        Expanded(child: overview),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 260, child: posterAndMeta),
+            const SizedBox(width: 36),
+            Expanded(child: overview),
+          ],
+        ),
+        if (tagSection != null) ...[const SizedBox(height: 28), tagSection],
       ],
     );
   }
@@ -382,6 +400,7 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
             heroTag: widget.heroTag,
           ),
         ),
+        const SizedBox(height: 12),
         // 撑满栏高时把元信息推到底部，与右栏标签共底
         if (stretch) const Spacer() else const SizedBox(height: 16),
         SizedBox(

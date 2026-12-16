@@ -12,7 +12,8 @@ import 'package:movies/ui/widgets/archive/archive_chapter_list.dart';
 import 'package:movies/ui/widgets/archive/archive_synopsis_block.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 
-/// 详情页右栏：剧情简介 → 章节 → 标签，三段档案索引。
+/// 详情页右栏：剧情简介 → 章节 → 目录。
+/// 标签区独立成 [AnimeTagSection]，由详情页整宽摆放在两栏下方。
 class AnimeOverview extends ConsumerStatefulWidget {
   final AnimeDetails details;
 
@@ -21,9 +22,6 @@ class AnimeOverview extends ConsumerStatefulWidget {
 
   /// 点章节:(1-based 集号) 回调
   final void Function(int episode)? onEpisodeTap;
-
-  /// 点标签:(标签名称) 回调
-  final void Function(Genre genre)? onTagTap;
 
   /// 「开始观看」等：不带集号
   final VoidCallback? onWatchTap;
@@ -40,7 +38,7 @@ class AnimeOverview extends ConsumerStatefulWidget {
   /// 续看：有存下来的上下文时，标题按钮变成「继续观看/继续阅读」
   final VoidCallback? onResume;
 
-  /// 宽屏两栏时为 true：
+  /// 宽屏两栏时为 true（只影响目录骨架高度；标签布局不再受它影响）
   final bool fillHeight;
 
   /// the height of the body area in the folded state of the block
@@ -54,7 +52,6 @@ class AnimeOverview extends ConsumerStatefulWidget {
     this.onComicEpisodeTap,
     this.onNovelChapterTap,
     this.overlapHeight = 0,
-    this.onTagTap,
     this.resume,
     this.onResume,
     this.fillHeight = false,
@@ -66,8 +63,6 @@ class AnimeOverview extends ConsumerStatefulWidget {
 }
 
 class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
-  bool _expandedTags = false;
-
   /// 追更批注：`UPDATE / 今 9 集 · +2`（番剧）/ `UPDATE / 最新《第 13 话》`
   ///
   /// 只在这部作品「检查过、且确实有新内容」时返回，避免每页都挂一行灰字。
@@ -94,7 +89,6 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
   @override
   Widget build(BuildContext context) {
     final details = widget.details;
-    final genres = details.genres ?? <Genre>[];
     final resume = widget.resume;
     final synopsisLines = _splitSynopsis(details.synopsis ?? '');
 
@@ -187,30 +181,9 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
             collapsedHeight: 200,
             child: _buildNovelChapterList(resume),
           ),
-
-        if (genres.isNotEmpty) ...[
-          const SizedBox(height: 28),
-          ArchiveSection(
-            title: '标签',
-            code: '03 / TAGS',
-            // 标签过多时只留一个小折叠图标；展开只是在滚动框内变长，
-            // 不会改变页面高度，两栏底边始终对齐。
-            trailing: genres.length > _tagPageSize
-                ? _ExpandIcon(
-                    expanded: _expandedTags,
-                    onTap: () => setState(() => _expandedTags = !_expandedTags),
-                  )
-                : null,
-          ),
-          const SizedBox(height: 12),
-          _buildTagBox(genres),
-        ],
       ],
     );
   }
-
-  /// 折叠时显示的标签数
-  static const _tagPageSize = 12;
 
   /// 小说目录 Future（按 source 惰性取一次）
   Future<List<NovelChapter>>? _novelChaptersFuture;
@@ -339,39 +312,6 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
     );
   }
 
-  Widget _buildTagBox(List<Genre> genres) {
-    final visible = _expandedTags || genres.length <= _tagPageSize
-        ? genres
-        : genres.sublist(0, _tagPageSize);
-    final tone = ArchiveTone.of(context);
-
-    return PaperPanel(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '大家将「${widget.details.displayTitle}」标注为',
-            style: ArchiveType.meta.copyWith(color: tone.muted),
-          ),
-          const SizedBox(height: 13),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              for (final genre in visible)
-                _TagPill(
-                  name: genre.name,
-                  count: genre.count,
-                  onTap: () => widget.onTagTap?.call(genre),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   List<String> _splitSynopsis(String synopsis) {
     final normalized = synopsis.replaceAll('\r\n', '\n').trim();
     if (normalized.isEmpty) return const [];
@@ -380,6 +320,81 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
+  }
+}
+
+/// 03 / TAGS：标签区。整宽铺在详情页两栏下方（不挤在右栏里）。
+class AnimeTagSection extends StatefulWidget {
+  const AnimeTagSection({
+    super.key,
+    required this.genres,
+    required this.displayTitle,
+    this.onTagTap,
+  });
+
+  final List<Genre> genres;
+  final String displayTitle;
+  final void Function(Genre genre)? onTagTap;
+
+  @override
+  State<AnimeTagSection> createState() => _AnimeTagSectionState();
+}
+
+class _AnimeTagSectionState extends State<AnimeTagSection> {
+  bool _expandedTags = false;
+
+  /// 折叠时显示的标签数
+  static const _tagPageSize = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final genres = widget.genres;
+    final visible = _expandedTags || genres.length <= _tagPageSize
+        ? genres
+        : genres.sublist(0, _tagPageSize);
+    final tone = ArchiveTone.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ArchiveSection(
+          title: '标签',
+          code: '03 / TAGS',
+          trailing: genres.length > _tagPageSize
+              ? _ExpandIcon(
+                  expanded: _expandedTags,
+                  onTap: () => setState(() => _expandedTags = !_expandedTags),
+                )
+              : null,
+        ),
+        const SizedBox(height: 12),
+        PaperPanel(
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '大家将《${widget.displayTitle}》标注为',
+                style: ArchiveType.meta.copyWith(color: tone.muted),
+              ),
+              const SizedBox(height: 13),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  for (final genre in visible)
+                    _TagPill(
+                      name: genre.name,
+                      count: genre.count,
+                      onTap: () => widget.onTagTap?.call(genre),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
