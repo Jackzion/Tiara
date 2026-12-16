@@ -18,7 +18,6 @@ import 'package:movies/state/main_nav_index.dart';
 import 'package:movies/state/search_state.dart';
 import 'package:movies/ui/screens/anime_detail/anime_overview.dart';
 import 'package:movies/ui/screens/anime_detail/anime_related_section.dart';
-import 'package:movies/ui/screens/anime_detail/button_row.dart';
 import 'package:movies/ui/screens/anime_detail/detail_banner.dart';
 import 'package:movies/ui/screens/anime_detail/detail_image.dart';
 import 'package:movies/ui/screens/comic_source_sheet/comic_source_sheet.dart';
@@ -207,25 +206,6 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
                     ],
                     const SizedBox(height: 26),
                     _buildPosterAndOverview(details),
-                    const SizedBox(height: 28),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ButtonRow(
-                            favoriteSelected: detailState.isFavorite,
-                            onFavoriteSelected: () {
-                              ref
-                                  .read(
-                                    animeDetailControllerProvider(
-                                      widget.animeId,
-                                    ).notifier,
-                                  )
-                                  .toggleFavorite();
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
                     const SizedBox(height: 36),
                     AnimeRelatedSection(
                       subjectId: widget.animeId,

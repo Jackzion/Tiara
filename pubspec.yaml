@@ -105,6 +105,7 @@ dev_dependencies:
   json_serializable: ^6.7.1
   drift_dev: ^2.32.0
   flutter_launcher_icons: ^0.14.4
+  msix: ^3.18.0
 
 dependency_overrides:
   web: ^1.0.0
