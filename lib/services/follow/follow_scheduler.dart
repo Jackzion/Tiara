@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/database/models/library_models.dart';
@@ -154,7 +154,7 @@ class FollowScheduler {
         : FollowKind.novel;
 
     try {
-      final result = await switch (kind) {
+      final result = switch (kind) {
         FollowKind.anime =>
           row.bangumiId == null
               ? null
@@ -167,7 +167,7 @@ class FollowScheduler {
     } catch (e) {
       final count = (_failures[row.uid] ?? 0) + 1;
       _failures[row.uid] = count;
-      logError('[Follow] 检查失败 ${row.uid} ($count/${maxFailures}): $e');
+      logError('[Follow] 检查失败 ${row.uid} ($count/$maxFailures): $e');
       if (count >= maxFailures) {
         _cooldownUntil[row.uid] = now.add(_cooldown);
         _failures.remove(row.uid);
