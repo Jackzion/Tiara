@@ -88,7 +88,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       );
       return _GalleryData(works: works, stats: stats, page: page);
     }();
-    setState(() => _future = future);
+    setState(() {
+      _future = future;
+    });
   }
 
   Future<void> _ensureChapters(GalleryWork work) async {
