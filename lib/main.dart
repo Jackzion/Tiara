@@ -12,6 +12,7 @@ import 'package:movies/providers.dart';
 import 'package:movies/services/comic_source/comic_rule_catalog.dart';
 import 'package:movies/services/follow/follow_providers.dart';
 import 'package:movies/services/gallery/gallery_providers.dart';
+import 'package:movies/state/theme_mode.dart';
 import 'package:movies/ui/search/global_search_scope.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/archive/archive_window_bar.dart';
@@ -19,6 +20,7 @@ import 'package:movies/ui/widgets/toast/toast_scope.dart';
 import 'package:movies/utils/system_proxy.dart';
 import 'package:movies/utils/utils.dart';
 import 'package:movies/utils/webview_probe.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() async {
@@ -71,7 +73,18 @@ void main() async {
   final ok = await probeHeadlessWebview();
   debugPrint('WebView2 available: $ok');
 
-  runApp(const ProviderScope(child: MainApp()));
+  // 主题模式：预先读一次 prefs 作为初始值，避免首帧闪一下浅色
+  final sharedPrefs = await SharedPreferences.getInstance();
+  final seedThemeMode = parseThemeMode(
+    sharedPrefs.getString(themeModePrefsKey),
+  );
+
+  runApp(
+    ProviderScope(
+      overrides: [themeModeSeedProvider.overrideWithValue(seedThemeMode)],
+      child: const MainApp(),
+    ),
+  );
 }
 
 class MainApp extends ConsumerStatefulWidget {
@@ -107,13 +120,15 @@ class _MainAppState extends ConsumerState<MainApp> {
       title: 'Tiara',
       debugShowCheckedModeBanner: false,
       theme: createTheme(),
+      darkTheme: createTheme(brightness: Brightness.dark),
+      themeMode: ref.watch(themeModeProvider),
       // 全局搜索：包在路由子树外，Idle 吃可打印键 / Ctrl+K 唤起 Overlay
       // 全局消息：右下角 toast，同样在路由子树外（不参与返回栈）
       builder: (context, child) {
         return GlobalSearchScope(
           child: ToastScope(
             child: Scaffold(
-              backgroundColor: ArchivePalette.background,
+              backgroundColor: ArchiveTone.of(context).pageEnd,
               body: Column(
                 children: [
                   // 自定义窗口栏
