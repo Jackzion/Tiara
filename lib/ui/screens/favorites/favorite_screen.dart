@@ -86,20 +86,17 @@ class _FavoriteScreenState extends ConsumerState<FavoriteScreen> {
                                 subtitle: '上次看到的位置 · 点一下直接进入',
                               ),
                               const SizedBox(height: 12),
-                              SizedBox(
-                                height: 158,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: recent.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(width: 12),
-                                  itemBuilder: (context, index) => _ResumeCard(
-                                    resume: recent[index],
-                                    onTap: () => context.openLibraryResume(
-                                      recent[index],
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 12,
+                                children: [
+                                  for (final resume in recent)
+                                    _ResumeCard(
+                                      resume: resume,
+                                      onTap: () =>
+                                          context.openLibraryResume(resume),
                                     ),
-                                  ),
-                                ),
+                                ],
                               ),
                               const SizedBox(height: 28),
                             ],
@@ -294,16 +291,11 @@ class _ArchiveRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: ArchiveType.meta.copyWith(
-                      color: updating
-                          ? ArchivePalette.success
-                          : ArchivePalette.inkSoft,
+                      color: updating ? tone.success : tone.ink,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  ArchiveCode(
-                    _relative(entry.updatedAt),
-                    color: ArchivePalette.faint,
-                  ),
+                  ArchiveCode(_relative(entry.updatedAt), color: tone.muted),
                 ],
               ),
             ),

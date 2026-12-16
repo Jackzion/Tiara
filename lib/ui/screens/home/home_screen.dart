@@ -70,7 +70,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         children: [
                           ArchiveCode('WEEKLY / 按周一分组', color: tone.muted),
                           const Spacer(),
-                          ArchiveCode('点开作品会立即检查', color: ArchivePalette.faint),
+                          ArchiveCode('点开作品会立即检查', color: tone.muted),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -132,13 +132,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  // ── 02 / FOLLOW（三列，只显示有更新的）────────────────────────────
+  // ── 02 / FOLLOW（三列：全部追更条目，有更新的排前面 + 绿色说明）──────
 
   Widget buildFollow(List<LibraryResume> entries) {
+    final tone = ArchiveTone.of(context);
     final updating = entries.where((entry) => entry.hasUpdate).toList();
-    final tv = updating.where((entry) => entry.isAnime).toList();
-    final comic = updating.where((entry) => entry.isComic).toList();
-    final novel = updating.where((entry) => entry.isNovel).toList();
+    // followFeed 已把有更新的排在最前；这里按类型分组，保留顺序
+    final tv = entries.where((entry) => entry.isAnime).toList();
+    final comic = entries.where((entry) => entry.isComic).toList();
+    final novel = entries.where((entry) => entry.isNovel).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -146,12 +148,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ArchiveSection(
           title: '追更',
           code: '02 / FOLLOW',
-          subtitle: updating.isEmpty
+          subtitle: entries.isEmpty
               ? '追更来自收藏与阅读记录'
-              : '${updating.length} 部有更新',
+              : updating.isEmpty
+              ? '${entries.length} 部在追 · 暂无新内容'
+              : '${updating.length} 部有更新 · 共 ${entries.length} 部在追',
           trailing: InkWell(
             onTap: () => ref.read(currentNavIndexProvider.notifier).goTo(2),
-            child: ArchiveCode('查看全部 →', color: ArchivePalette.ink),
+            child: ArchiveCode('查看全部 →', color: tone.ink),
           ),
         ),
         const SizedBox(height: 10),
@@ -171,10 +175,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
         ),
-        if (updating.isEmpty)
+        if (entries.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: ArchiveCode('EMPTY / 暂无更新', color: ArchivePalette.faint),
+            child: ArchiveCode('EMPTY / 还没有收藏或阅读记录', color: tone.muted),
           ),
       ],
     );
@@ -232,7 +236,7 @@ class _WeekRow extends StatelessWidget {
                           .copyWith(color: today ? tone.ink : tone.muted),
                     ),
                     const SizedBox(height: 2),
-                    ArchiveCode(day.dateLabel, color: ArchivePalette.faint),
+                    ArchiveCode(day.dateLabel, color: tone.muted),
                   ],
                 ),
               ),
@@ -260,7 +264,7 @@ class _WeekRow extends StatelessWidget {
             if (today && !expanded)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: ArchiveCode('今天', color: ArchivePalette.success),
+                child: ArchiveCode('今天', color: tone.success),
               ),
             ArchiveCode('$count 部', color: tone.muted),
             const SizedBox(width: 10),
@@ -269,7 +273,7 @@ class _WeekRow extends StatelessWidget {
                   ? Icons.expand_less_rounded
                   : Icons.chevron_right_rounded,
               size: 16,
-              color: ArchivePalette.faint,
+              color: tone.muted,
             ),
             const SizedBox(width: 10),
           ],
@@ -283,21 +287,22 @@ class _WeekRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
-        SizedBox(
-          height: 196,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            itemCount: count,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final anime = day.animes[index];
-              return _ShelfCard(
-                anime: anime,
-                heroTag: 'weekly-${day.weekday}-$index',
-                onTap: () => onAnimeTap(anime, 'weekly-${day.weekday}-$index'),
-              );
-            },
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 4),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (var index = 0; index < count; index++)
+                _ShelfCard(
+                  anime: day.animes[index],
+                  heroTag: 'weekly-${day.weekday}-$index',
+                  onTap: () => onAnimeTap(
+                    day.animes[index],
+                    'weekly-${day.weekday}-$index',
+                  ),
+                ),
+            ],
           ),
         ),
       ],
@@ -457,7 +462,7 @@ class _FollowColumn extends StatelessWidget {
             const SizedBox(width: 8),
             Text(label, style: ArchiveType.micro.copyWith(color: tone.muted)),
             const Spacer(),
-            ArchiveCode('${entries.length} 部', color: ArchivePalette.faint),
+            ArchiveCode('${entries.length} 部', color: tone.muted),
           ],
         ),
         const SizedBox(height: 6),
@@ -469,7 +474,7 @@ class _FollowColumn extends StatelessWidget {
         if (entries.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            child: ArchiveCode('—', color: ArchivePalette.faint),
+            child: ArchiveCode('—', color: tone.muted),
           )
         else
           for (final entry in entries.take(3)) _FollowRow(entry: entry),
@@ -546,7 +551,8 @@ class _FollowRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: ArchiveType.code.copyWith(
-                      color: ArchivePalette.success,
+                      // 有更新的用苔绿，只是“在追”的用 muted
+                      color: entry.hasUpdate ? tone.success : tone.muted,
                       letterSpacing: 0.2,
                     ),
                   ),
