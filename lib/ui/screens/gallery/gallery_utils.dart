@@ -53,7 +53,7 @@ Future<bool> confirmDeleteImage(
         ),
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text('删除', style: TextStyle(color: ArchivePalette.error)),
+          child: Text('删除', style: TextStyle(color: tone.error)),
         ),
       ],
     ),

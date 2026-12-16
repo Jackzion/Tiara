@@ -14,6 +14,7 @@ class NotReady extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     return ArchivePage(
       title: tilte ?? '',
       code: 'ARCHIVE / WK-${animeId ?? ''.padLeft(5, '0')}',
@@ -23,7 +24,7 @@ class NotReady extends StatelessWidget {
         onPressed: () => Navigator.maybePop(context),
       ),
       child: ColoredBox(
-        color: ArchivePalette.background,
+        color: tone.pageEnd,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -33,15 +34,12 @@ class NotReady extends StatelessWidget {
                 height: 22,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: ArchivePalette.ink,
-                  backgroundColor: ArchivePalette.hairline,
+                  color: tone.ink,
+                  backgroundColor: tone.hairline,
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
-                label,
-                style: ArchiveType.code.copyWith(color: ArchivePalette.muted),
-              ),
+              Text(label, style: ArchiveType.code.copyWith(color: tone.muted)),
             ],
           ),
         ),
@@ -55,7 +53,7 @@ class ArchiveLoadError extends StatelessWidget {
   const ArchiveLoadError({
     super.key,
     required this.message,
-    this.label = '载入失败',
+    this.label = '加载失败',
   });
 
   final String message;
@@ -63,8 +61,10 @@ class ArchiveLoadError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return ColoredBox(
-      color: ArchivePalette.background,
+      color: tone.pageEnd,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -76,20 +76,18 @@ class ArchiveLoadError extends StatelessWidget {
               children: [
                 Text(
                   'ERROR / LOAD',
-                  style: ArchiveType.code.copyWith(color: ArchivePalette.error),
+                  style: ArchiveType.code.copyWith(color: scheme.error),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   label,
-                  style: ArchiveType.section.copyWith(
-                    color: ArchivePalette.ink,
-                  ),
+                  style: ArchiveType.section.copyWith(color: tone.ink),
                 ),
                 const SizedBox(height: 12),
                 SelectableText(
                   message,
                   style: ArchiveType.meta.copyWith(
-                    color: ArchivePalette.muted,
+                    color: tone.muted,
                     height: 1.7,
                   ),
                 ),

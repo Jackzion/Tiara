@@ -39,7 +39,8 @@ class NovelReaderSidebar extends StatefulWidget {
     int paragraph,
     int offset,
     List<(int, int)> ranges,
-  ) onJump;
+  )
+  onJump;
 
   final VoidCallback onClose;
   final NovelSidebarTab initialTab;
@@ -109,18 +110,20 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
     }
   }
 
-  int get _totalHits =>
-      _hits.values.fold(0, (sum, hits) => sum + hits.length);
+  int get _totalHits => _hits.values.fold(0, (sum, hits) => sum + hits.length);
+
+  /// 主题色（dark/light 由 Theme 决定；sidebar 跟随 App 主题）
+  ArchiveTone get _tone => ArchiveTone.of(context);
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: 330,
       decoration: BoxDecoration(
-        color: ArchivePalette.surface,
+        color: _tone.surface,
         border: Border(
           right: BorderSide(
-            color: ArchivePalette.hairlineStrong,
+            color: _tone.hairlineStrong,
             width: ArchiveGeometry.hairlineWidth,
           ),
         ),
@@ -163,7 +166,7 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
             widget.bookTitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ArchiveType.title.copyWith(color: ArchivePalette.ink),
+            style: ArchiveType.title.copyWith(color: _tone.ink),
           ),
         ],
       ),
@@ -199,12 +202,7 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
 
   Widget _buildCatalog() {
     if (widget.chapters.isEmpty) {
-      return Center(
-        child: ArchiveCode(
-          'EMPTY / 无目录',
-          color: ArchivePalette.faint,
-        ),
-      );
+      return Center(child: ArchiveCode('EMPTY / 无目录', color: _tone.muted));
     }
     final groups = groupChaptersByVolume(widget.chapters);
     return ListView.builder(
@@ -221,7 +219,7 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
                 child: Text(
                   group.volume!,
                   style: ArchiveType.meta.copyWith(
-                    color: ArchivePalette.muted,
+                    color: _tone.muted,
                     letterSpacing: 1,
                   ),
                 ),
@@ -241,10 +239,10 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
         decoration: BoxDecoration(
-          color: isCurrent ? ArchivePalette.raised : null,
-          border: const Border(
+          color: isCurrent ? _tone.raised : null,
+          border: Border(
             bottom: BorderSide(
-              color: ArchivePalette.hairline,
+              color: _tone.hairline,
               width: ArchiveGeometry.dividerWidth,
             ),
           ),
@@ -255,18 +253,11 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
               child: Text(
                 chapter.title,
                 style: ArchiveType.body.copyWith(
-                  color: isCurrent
-                      ? ArchivePalette.error
-                      : ArchivePalette.inkSoft,
+                  color: isCurrent ? _tone.error : _tone.ink,
                 ),
               ),
             ),
-            if (isCurrent)
-              const Icon(
-                Icons.bookmark,
-                size: 14,
-                color: ArchivePalette.error,
-              ),
+            if (isCurrent) Icon(Icons.bookmark, size: 14, color: _tone.error),
           ],
         ),
       ),
@@ -284,23 +275,15 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
             controller: _queryController,
             autofocus: _tab == NovelSidebarTab.search,
             onChanged: _onQueryChanged,
-            style: ArchiveType.body.copyWith(color: ArchivePalette.ink),
+            style: ArchiveType.body.copyWith(color: _tone.ink),
             decoration: InputDecoration(
               hintText: '全书搜索',
-              hintStyle: ArchiveType.body.copyWith(color: ArchivePalette.faint),
-              prefixIcon: const Icon(
-                Icons.search,
-                size: 18,
-                color: ArchivePalette.muted,
-              ),
+              hintStyle: ArchiveType.body.copyWith(color: _tone.muted),
+              prefixIcon: Icon(Icons.search, size: 18, color: _tone.muted),
               suffixIcon: _queryController.text.isEmpty
                   ? null
                   : IconButton(
-                      icon: const Icon(
-                        Icons.close,
-                        size: 16,
-                        color: ArchivePalette.muted,
-                      ),
+                      icon: Icon(Icons.close, size: 16, color: _tone.muted),
                       onPressed: () {
                         _queryController.clear();
                         _runSearch('');
@@ -308,12 +291,13 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
                     ),
               isDense: true,
               filled: true,
-              fillColor: ArchivePalette.raised,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              fillColor: _tone.raised,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
               border: OutlineInputBorder(
-                borderRadius:
-                    BorderRadius.circular(ArchiveGeometry.pillRadius),
+                borderRadius: BorderRadius.circular(ArchiveGeometry.pillRadius),
                 borderSide: BorderSide.none,
               ),
             ),
@@ -327,7 +311,7 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
                 child: ArchiveCode(
                   'RESULTS · $_totalHits'
                   '${_searching ? ' · SCANNED $_scanned/${widget.chapters.length}' : ''}',
-                  color: ArchivePalette.muted,
+                  color: _tone.muted,
                 ),
               ),
               if (_searching)
@@ -348,14 +332,10 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
 
   Widget _buildSearchResults() {
     if (_queryController.text.trim().isEmpty) {
-      return Center(
-        child: ArchiveCode('输入关键词检索全书', color: ArchivePalette.faint),
-      );
+      return Center(child: ArchiveCode('输入关键词检索全书', color: _tone.muted));
     }
     if (_hits.isEmpty && !_searching) {
-      return Center(
-        child: ArchiveCode('无匹配结果', color: ArchivePalette.faint),
-      );
+      return Center(child: ArchiveCode('无匹配结果', color: _tone.muted));
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -374,35 +354,38 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         children: [
-          ArchiveCode('CH.${index + 1}', color: ArchivePalette.muted),
+          ArchiveCode('CH.${index + 1}', color: _tone.muted),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               chapter.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ArchiveType.meta.copyWith(color: ArchivePalette.inkSoft),
+              style: ArchiveType.meta.copyWith(color: _tone.ink),
             ),
           ),
-          ArchiveCode('($count)', color: ArchivePalette.faint),
+          ArchiveCode('($count)', color: _tone.muted),
         ],
       ),
     );
   }
 
   Widget _buildResultCard(NovelChapter chapter, NovelSearchHit hit) {
-    final style = ArchiveType.bodyRegular.copyWith(color: ArchivePalette.ink);
+    final style = ArchiveType.bodyRegular.copyWith(color: _tone.ink);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
       child: PressableScale(
-        onTap: () =>
-            widget.onJump(chapter, hit.paragraph, hit.start, [(hit.start, hit.end)]),
+        onTap: () => widget.onJump(chapter, hit.paragraph, hit.start, [
+          (hit.start, hit.end),
+        ]),
         child: PaperPanel(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          background: ArchivePalette.milk,
+          background: _tone.milk,
           registration: false,
           child: Text.rich(
-            buildHighlightedSpan(hit.snippet, style, [(hit.matchStart, hit.matchEnd)]),
+            buildHighlightedSpan(hit.snippet, style, [
+              (hit.matchStart, hit.matchEnd),
+            ]),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),

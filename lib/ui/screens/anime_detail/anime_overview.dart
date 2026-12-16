@@ -157,14 +157,14 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
             children: [
               ArchiveCode(
                 'LAST / ${widget.resume!.progressLabel}',
-                color: ArchivePalette.ink,
+                color: ArchiveTone.of(context).ink,
               ),
               if (_followUpdateLabel != null) ...[
                 const SizedBox(width: 18),
                 Flexible(
                   child: ArchiveCode(
                     _followUpdateLabel!,
-                    color: ArchivePalette.success,
+                    color: ArchiveTone.of(context).success,
                   ),
                 ),
               ],

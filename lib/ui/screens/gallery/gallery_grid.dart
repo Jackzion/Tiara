@@ -243,8 +243,9 @@ class _HoverPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     return Material(
-      color: ArchivePalette.milk,
+      color: tone.milk,
       borderRadius: BorderRadius.circular(4),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -255,7 +256,7 @@ class _HoverPill extends StatelessWidget {
             label,
             style: ArchiveType.micro.copyWith(
               fontSize: 11,
-              color: danger ? ArchivePalette.error : ArchivePalette.ink,
+              color: danger ? tone.error : tone.ink,
             ),
           ),
         ),
@@ -376,10 +377,7 @@ class GalleryListView extends StatelessWidget {
                 ),
                 ArchiveTextButton(
                   onPressed: () => onDelete(row),
-                  child: Text(
-                    '删除',
-                    style: TextStyle(color: ArchivePalette.error),
-                  ),
+                  child: Text('删除', style: TextStyle(color: tone.error)),
                 ),
               ],
             ),

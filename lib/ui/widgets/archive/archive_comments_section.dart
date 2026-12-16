@@ -145,7 +145,7 @@ class _CommentsBody extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              const ArchiveCode('翻页失败', color: ArchivePalette.error),
+              ArchiveCode('翻页失败', color: tone.error),
               const SizedBox(width: 10),
               ArchiveTextButton(
                 onPressed: onRetry,

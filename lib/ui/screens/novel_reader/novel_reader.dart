@@ -37,14 +37,15 @@ enum NovelPaper {
       values.firstWhere((p) => p.name == raw, orElse: () => system);
 
   Color background(Brightness brightness) => switch (this) {
-        system => brightness == Brightness.dark
-            ? const Color(0xFF191919)
-            : const Color(0xFFF7F7F2),
-        milk => const Color(0xFFF6F5EF),
-        parchment => const Color(0xFFEDE2CA),
-        moss => const Color(0xFFE4EBDD),
-        night => const Color(0xFF191919),
-      };
+    system =>
+      brightness == Brightness.dark
+          ? const Color(0xFF191919)
+          : const Color(0xFFF7F7F2),
+    milk => const Color(0xFFF6F5EF),
+    parchment => const Color(0xFFEDE2CA),
+    moss => const Color(0xFFE4EBDD),
+    night => const Color(0xFF191919),
+  };
 
   Color textColor(Brightness brightness) {
     final bg = background(brightness);
@@ -104,24 +105,23 @@ class NovelReaderPrefs {
     double? letterSpacing,
     double? pageMargin,
     NovelReadingMode? mode,
-  }) =>
-      NovelReaderPrefs(
-        fontSize: fontSize ?? this.fontSize,
-        lineHeight: lineHeight ?? this.lineHeight,
-        paper: paper ?? this.paper,
-        letterSpacing: letterSpacing ?? this.letterSpacing,
-        pageMargin: pageMargin ?? this.pageMargin,
-        mode: mode ?? this.mode,
-      );
+  }) => NovelReaderPrefs(
+    fontSize: fontSize ?? this.fontSize,
+    lineHeight: lineHeight ?? this.lineHeight,
+    paper: paper ?? this.paper,
+    letterSpacing: letterSpacing ?? this.letterSpacing,
+    pageMargin: pageMargin ?? this.pageMargin,
+    mode: mode ?? this.mode,
+  );
 
   static Future<NovelReaderPrefs> load(Prefs prefs) async => NovelReaderPrefs(
-        fontSize: prefs.getDouble(_fontSizeKey) ?? defaultFontSize,
-        lineHeight: prefs.getDouble(_lineHeightKey) ?? defaultLineHeight,
-        paper: NovelPaper.parse(prefs.getString(_paperKey)),
-        letterSpacing: prefs.getDouble(_letterSpacingKey) ?? defaultLetterSpacing,
-        pageMargin: prefs.getDouble(_pageMarginKey) ?? defaultPageMargin,
-        mode: NovelReadingMode.parse(prefs.getString(_modeKey)),
-      );
+    fontSize: prefs.getDouble(_fontSizeKey) ?? defaultFontSize,
+    lineHeight: prefs.getDouble(_lineHeightKey) ?? defaultLineHeight,
+    paper: NovelPaper.parse(prefs.getString(_paperKey)),
+    letterSpacing: prefs.getDouble(_letterSpacingKey) ?? defaultLetterSpacing,
+    pageMargin: prefs.getDouble(_pageMarginKey) ?? defaultPageMargin,
+    mode: NovelReadingMode.parse(prefs.getString(_modeKey)),
+  );
 
   Future<void> save(Prefs prefs) async {
     await prefs.setDouble(_fontSizeKey, fontSize);
@@ -283,10 +283,13 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
             widget.chapterId,
           ).notifier,
         )
-        .touchProgress(paragraph, fraction ?? 0,
-            fontSize: _prefs.fontSize,
-            bangumiId: widget.animeDetail?.bangumiId,
-            type: widget.animeDetail?.type);
+        .touchProgress(
+          paragraph,
+          fraction ?? 0,
+          fontSize: _prefs.fontSize,
+          bangumiId: widget.animeDetail?.bangumiId,
+          type: widget.animeDetail?.type,
+        );
   }
 
   /// 翻页模式：页变更 → 更新锚点/页码标签/进度
@@ -310,8 +313,6 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
     });
   }
 
-
-
   /// 恢复阅读位置：先按估值跳近，再精修到目标段（顶对齐）
   void _scheduleRestore(NovelReaderState state) {
     if (_restored) return;
@@ -326,8 +327,8 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
     if (target <= 0 && offset <= 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
-      final est = target *
-          (_prefs.fontSize * _prefs.lineHeight * 3 + _paragraphGap);
+      final est =
+          target * (_prefs.fontSize * _prefs.lineHeight * 3 + _paragraphGap);
       _scrollController.jumpTo(
         est.clamp(0.0, _scrollController.position.maxScrollExtent),
       );
@@ -446,7 +447,8 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
         return;
       }
       final dy = rp.localToGlobal(Offset.zero).dy + boxes.first.top;
-      final target = _scrollController.offset +
+      final target =
+          _scrollController.offset +
           dy -
           (MediaQuery.of(context).padding.top + 64);
       _scrollController.jumpTo(
@@ -517,8 +519,8 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
                   title: state != null && state.chapterTitle.isNotEmpty
                       ? '${widget.title} · ${state.chapterTitle}'
                       : (widget.chapterTitle.isNotEmpty
-                          ? '${widget.title} · ${widget.chapterTitle}'
-                          : widget.title),
+                            ? '${widget.title} · ${widget.chapterTitle}'
+                            : widget.title),
                   onBack: _onBack,
                 ),
               ),
@@ -560,36 +562,36 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
   }
 
   Widget _buildError(String message) => ColoredBox(
-        color: _prefs.paper.background(Theme.of(context).brightness),
-        child: Column(
-          children: [
-            Expanded(child: ArchiveLoadError(message: message)),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 24),
-              child: FilledButton(
-                onPressed: () => ref.invalidate(
-                  novelReaderControllerProvider(
-                    widget.sourceKey,
-                    widget.bookId,
-                    widget.chapterId,
-                  ),
-                ),
-                child: const Text('重试'),
+    color: _prefs.paper.background(Theme.of(context).brightness),
+    child: Column(
+      children: [
+        Expanded(child: ArchiveLoadError(message: message)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: FilledButton(
+            onPressed: () => ref.invalidate(
+              novelReaderControllerProvider(
+                widget.sourceKey,
+                widget.bookId,
+                widget.chapterId,
               ),
             ),
-          ],
+            child: const Text('重试'),
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   /// 正文区版面（滚动/分页共用：屏宽扣边距、屏高扣上下留白）
   NovelLayout _layout(Size size) => NovelLayout(
-        width: size.width - _prefs.pageMargin * 2,
-        height: size.height - 64 - 88,
-        fontSize: _prefs.fontSize,
-        lineHeight: _prefs.lineHeight,
-        letterSpacing: _prefs.letterSpacing,
-        paragraphGap: _paragraphGap,
-      );
+    width: size.width - _prefs.pageMargin * 2,
+    height: size.height - 64 - 88,
+    fontSize: _prefs.fontSize,
+    lineHeight: _prefs.lineHeight,
+    letterSpacing: _prefs.letterSpacing,
+    paragraphGap: _paragraphGap,
+  );
 
   Widget _buildReader(NovelReaderState state) {
     _scheduleRestore(state);
@@ -628,7 +630,12 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
         onTapUp: (details) => _onTap(details),
         child: ListView.builder(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(_prefs.pageMargin, 64, _prefs.pageMargin, 88),
+          padding: EdgeInsets.fromLTRB(
+            _prefs.pageMargin,
+            64,
+            _prefs.pageMargin,
+            88,
+          ),
           itemCount: state.paragraphs.length + (hasNext ? 1 : 0),
           itemBuilder: (context, index) {
             // 末位：「下一章」卡片
@@ -746,7 +753,7 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: searchBarBackground,
+      color: ArchiveTone.of(context).surface,
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -796,8 +803,9 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     return Container(
-      color: searchBarBackground,
+      color: tone.surface,
       child: SafeArea(
         top: false,
         child: Column(
@@ -806,8 +814,8 @@ class _BottomBar extends StatelessWidget {
             LinearProgressIndicator(
               value: progress,
               minHeight: 2,
-              backgroundColor: buttonGrey,
-              color: accentAmber,
+              backgroundColor: tone.hairline,
+              color: tone.ink,
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -926,7 +934,9 @@ class _ParagraphImage extends StatelessWidget {
             const Icon(Icons.broken_image, color: iconPlaceholder, size: 40),
             const SizedBox(height: 8),
             TextButton(
-              onPressed: () {logError(url + err.toString());},
+              onPressed: () {
+                logError(url + err.toString());
+              },
               child: const Text('插图加载失败'),
             ),
           ],
@@ -971,7 +981,7 @@ class _PagedReader extends StatefulWidget {
   final int? bangumiId;
 
   final void Function(int pageIndex, NovelPage page, int pageCount)
-      onPageChanged;
+  onPageChanged;
   final VoidCallback onTapCenter;
 
   @override
@@ -1038,11 +1048,8 @@ class _PagedReaderState extends State<_PagedReader> {
       saveFolder: widget.saveFolder,
       saveNamePrefix: widget.saveNamePrefix,
       bangumiId: widget.bangumiId,
-      onPageChanged: (index) => widget.onPageChanged(
-        index,
-        pages[index],
-        pages.length,
-      ),
+      onPageChanged: (index) =>
+          widget.onPageChanged(index, pages[index], pages.length),
       onTapCenter: widget.onTapCenter,
     );
   }
@@ -1073,103 +1080,103 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
         child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('阅读设置', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final mode in NovelReadingMode.values)
-                  ChoiceChip(
-                    label: Text(mode.label),
-                    selected: _prefs.mode == mode,
-                    onSelected: (_) => _update(_prefs.copyWith(mode: mode)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('阅读设置', style: Theme.of(context).textTheme.headlineMedium),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final mode in NovelReadingMode.values)
+                    ChoiceChip(
+                      label: Text(mode.label),
+                      selected: _prefs.mode == mode,
+                      onSelected: (_) => _update(_prefs.copyWith(mode: mode)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Text('字号'),
+                  Expanded(
+                    child: Slider(
+                      value: _prefs.fontSize,
+                      min: 10,
+                      max: 27,
+                      divisions: 17,
+                      label: _prefs.fontSize.round().toString(),
+                      onChanged: (v) => _update(_prefs.copyWith(fontSize: v)),
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Text('字号'),
-                Expanded(
-                  child: Slider(
-                    value: _prefs.fontSize,
-                    min: 10,
-                    max: 27,
-                    divisions: 17,
-                    label: _prefs.fontSize.round().toString(),
-                    onChanged: (v) => _update(_prefs.copyWith(fontSize: v)),
+                  Text(_prefs.fontSize.round().toString()),
+                ],
+              ),
+              Row(
+                children: [
+                  const Text('行距'),
+                  Expanded(
+                    child: Slider(
+                      value: _prefs.lineHeight,
+                      min: 1.3,
+                      max: 2.2,
+                      divisions: 9,
+                      label: _prefs.lineHeight.toStringAsFixed(2),
+                      onChanged: (v) => _update(_prefs.copyWith(lineHeight: v)),
+                    ),
                   ),
-                ),
-                Text(_prefs.fontSize.round().toString()),
-              ],
-            ),
-            Row(
-              children: [
-                const Text('行距'),
-                Expanded(
-                  child: Slider(
-                    value: _prefs.lineHeight,
-                    min: 1.3,
-                    max: 2.2,
-                    divisions: 9,
-                    label: _prefs.lineHeight.toStringAsFixed(2),
-                    onChanged: (v) => _update(_prefs.copyWith(lineHeight: v)),
+                  Text(_prefs.lineHeight.toStringAsFixed(2)),
+                ],
+              ),
+              Row(
+                children: [
+                  const Text('字距'),
+                  Expanded(
+                    child: Slider(
+                      value: _prefs.letterSpacing,
+                      min: -0.5,
+                      max: 3,
+                      divisions: 14,
+                      label: _prefs.letterSpacing.toStringAsFixed(1),
+                      onChanged: (v) =>
+                          _update(_prefs.copyWith(letterSpacing: v)),
+                    ),
                   ),
-                ),
-                Text(_prefs.lineHeight.toStringAsFixed(2)),
-              ],
-            ),
-            Row(
-              children: [
-                const Text('字距'),
-                Expanded(
-                  child: Slider(
-                    value: _prefs.letterSpacing,
-                    min: -0.5,
-                    max: 3,
-                    divisions: 14,
-                    label: _prefs.letterSpacing.toStringAsFixed(1),
-                    onChanged: (v) =>
-                        _update(_prefs.copyWith(letterSpacing: v)),
+                  Text(_prefs.letterSpacing.toStringAsFixed(1)),
+                ],
+              ),
+              Row(
+                children: [
+                  const Text('边距'),
+                  Expanded(
+                    child: Slider(
+                      value: _prefs.pageMargin,
+                      min: 12,
+                      max: 48,
+                      divisions: 12,
+                      label: _prefs.pageMargin.round().toString(),
+                      onChanged: (v) => _update(_prefs.copyWith(pageMargin: v)),
+                    ),
                   ),
-                ),
-                Text(_prefs.letterSpacing.toStringAsFixed(1)),
-              ],
-            ),
-            Row(
-              children: [
-                const Text('边距'),
-                Expanded(
-                  child: Slider(
-                    value: _prefs.pageMargin,
-                    min: 12,
-                    max: 48,
-                    divisions: 12,
-                    label: _prefs.pageMargin.round().toString(),
-                    onChanged: (v) => _update(_prefs.copyWith(pageMargin: v)),
-                  ),
-                ),
-                Text(_prefs.pageMargin.round().toString()),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final paper in NovelPaper.values)
-                  ChoiceChip(
-                    label: Text(paper.label),
-                    selected: _prefs.paper == paper,
-                    onSelected: (_) => _update(_prefs.copyWith(paper: paper)),
-                  ),
-              ],
-            ),
-          ],
-        ),
+                  Text(_prefs.pageMargin.round().toString()),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final paper in NovelPaper.values)
+                    ChoiceChip(
+                      label: Text(paper.label),
+                      selected: _prefs.paper == paper,
+                      onSelected: (_) => _update(_prefs.copyWith(paper: paper)),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

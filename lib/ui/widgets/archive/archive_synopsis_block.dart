@@ -177,7 +177,7 @@ class _ArchiveSynopsisBlockState extends State<ArchiveSynopsisBlock> {
   /// 确认放得下 → 自然高度；确认超出 → 折叠交互。
   Widget _buildSlot(ArchiveTone tone) {
     final measured = KeyedSubtree(key: _bodyKey, child: widget.child);
-    final bg = widget.fadeColor ?? ArchivePalette.background;
+    final bg = widget.fadeColor ?? tone.pageEnd;
 
     // 折叠态同时锁住子树里的滚动容器（目录、分页列表等）：
     // 内部不再响应拖动/滚轮，滚动交给外层页面。
@@ -222,10 +222,7 @@ class _ArchiveSynopsisBlockState extends State<ArchiveSynopsisBlock> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        bg.withValues(alpha: 0),
-                        bg,
-                      ],
+                      colors: [bg.withValues(alpha: 0), bg],
                     ),
                   ),
                 ),

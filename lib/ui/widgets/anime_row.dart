@@ -164,13 +164,17 @@ class _AnimeRowState extends ConsumerState<AnimeRow> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _titleRow(),
+                  _titleRow(context),
                   addVerticalSpace(3),
                   _metaRow(),
                   addVerticalSpace(7),
                   _scoreRow(),
                   addVerticalSpace(9),
-                  const Divider(height: 1, thickness: ArchiveGeometry.dividerWidth, color: dividerLine),
+                  const Divider(
+                    height: 1,
+                    thickness: ArchiveGeometry.dividerWidth,
+                    color: dividerLine,
+                  ),
                 ],
               ),
             ),
@@ -192,7 +196,7 @@ class _AnimeRowState extends ConsumerState<AnimeRow> {
           child: anime.image.isNotEmpty
               ? CachedNetworkImage(
                   imageUrl: anime.image,
-            memCacheWidth: 240,
+                  memCacheWidth: 240,
                   fit: BoxFit.cover,
                   placeholder: (context, url) => Container(color: buttonGrey),
                   errorWidget: (context, url, error) => Container(
@@ -219,7 +223,7 @@ class _AnimeRowState extends ConsumerState<AnimeRow> {
     );
   }
 
-  Widget _titleRow() {
+  Widget _titleRow(BuildContext context) {
     final anime = widget.anime;
     final alt = anime.titleJapanese;
     return Row(
@@ -233,7 +237,7 @@ class _AnimeRowState extends ConsumerState<AnimeRow> {
                   text: anime.title ?? '',
                   style: _rowText(
                     15,
-                    ArchivePalette.ink,
+                    ArchiveTone.of(context).ink,
                     weight: FontWeight.w600,
                   ).copyWith(height: 19 / 15),
                 ),
@@ -337,9 +341,11 @@ class AnimeCompactRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scale = scaleTextOf(anime);
     final date = dateTextOf(anime);
-    final meta = [scale, date, anime.type]
-        .where((s) => s != null && s.isNotEmpty)
-        .join(' / ');
+    final meta = [
+      scale,
+      date,
+      anime.type,
+    ].where((s) => s != null && s.isNotEmpty).join(' / ');
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onAnimeTap(anime.animeId, null),
@@ -354,7 +360,11 @@ class AnimeCompactRow extends StatelessWidget {
                     anime.title ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _rowText(13, ArchivePalette.ink, weight: FontWeight.w600),
+                    style: _rowText(
+                      13,
+                      ArchiveTone.of(context).ink,
+                      weight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 addHorizontalSpace(12),
@@ -377,7 +387,11 @@ class AnimeCompactRow extends StatelessWidget {
               ],
             ),
             addVerticalSpace(9),
-            const Divider(height: 1, thickness: ArchiveGeometry.dividerWidth, color: dividerLine),
+            const Divider(
+              height: 1,
+              thickness: ArchiveGeometry.dividerWidth,
+              color: dividerLine,
+            ),
           ],
         ),
       ),
@@ -418,7 +432,7 @@ class AnimeGridTile extends StatelessWidget {
                 child: anime.image.isNotEmpty
                     ? CachedNetworkImage(
                         imageUrl: anime.image,
-            memCacheWidth: 240,
+                        memCacheWidth: 240,
                         fit: BoxFit.cover,
                         placeholder: (context, url) =>
                             Container(color: buttonGrey),
@@ -434,7 +448,11 @@ class AnimeGridTile extends StatelessWidget {
             anime.title ?? '',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: _rowText(12, ArchivePalette.ink, weight: FontWeight.w600),
+            style: _rowText(
+              12,
+              ArchiveTone.of(context).ink,
+              weight: FontWeight.w600,
+            ),
           ),
           addVerticalSpace(4),
           Row(

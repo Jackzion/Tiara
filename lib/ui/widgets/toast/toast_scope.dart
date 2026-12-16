@@ -99,11 +99,7 @@ class ToastLayer extends StatelessWidget {
 
 /// 单条消息：档案式纸卡（实心 + 发丝线），左侧 2px 状态竖条。
 class ToastTile extends StatelessWidget {
-  const ToastTile({
-    super.key,
-    required this.controller,
-    required this.message,
-  });
+  const ToastTile({super.key, required this.controller, required this.message});
 
   final ToastController controller;
   final ToastMessage message;
@@ -159,7 +155,11 @@ class ToastTile extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(_icon(message.kind), size: 15, color: accent),
+                              Icon(
+                                _icon(message.kind),
+                                size: 15,
+                                color: accent,
+                              ),
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Column(
@@ -223,9 +223,9 @@ class ToastTile extends StatelessWidget {
 
   Color _accent(ToastKind kind, ArchiveTone tone) => switch (kind) {
     ToastKind.info => tone.muted,
-    ToastKind.success => ArchivePalette.success,
-    ToastKind.warning => ArchivePalette.warning,
-    ToastKind.error => ArchivePalette.error,
+    ToastKind.success => tone.success,
+    ToastKind.warning => tone.warning,
+    ToastKind.error => tone.error,
   };
 
   IconData _icon(ToastKind kind) => switch (kind) {

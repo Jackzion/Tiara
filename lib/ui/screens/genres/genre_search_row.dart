@@ -13,8 +13,9 @@ class GenreSearchRow extends ConsumerStatefulWidget {
 }
 
 class _GenreSearchRowState extends ConsumerState<GenreSearchRow> {
-  late TextEditingController animeTextController =
-      TextEditingController(text: widget.searchText);
+  late TextEditingController animeTextController = TextEditingController(
+    text: widget.searchText,
+  );
   late FocusNode textFocusNode = FocusNode();
 
   @override
@@ -28,8 +29,9 @@ class _GenreSearchRowState extends ConsumerState<GenreSearchRow> {
   Widget build(BuildContext context) {
     // 与外部 searchTextNotifier 保持同步（Dialog / 菜单写入时更新输入框）
     animeTextController.text = widget.searchText;
+    final tone = ArchiveTone.of(context);
     return TextField(
-      style: const TextStyle(color: ArchivePalette.ink),
+      style: TextStyle(color: tone.ink),
       focusNode: textFocusNode,
       keyboardType: TextInputType.text,
       enableSuggestions: false,
@@ -44,27 +46,24 @@ class _GenreSearchRowState extends ConsumerState<GenreSearchRow> {
           vertical: 10,
         ),
         filled: true,
-        focusColor: searchBarBackground,
+        focusColor: tone.surface,
         focusedBorder: null,
         enabledBorder: null,
-        fillColor: searchBarBackground,
+        fillColor: tone.surface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide.none,
         ),
         hintText: 'anime name, genre',
-        hintStyle: body1Regular.copyWith(
-          color: posterBorder,
-          fontSize: 13,
-        ),
+        hintStyle: body1Regular.copyWith(color: tone.muted, fontSize: 13),
         suffixIcon: IconButton(
           onPressed: () {
             animeTextController.clear();
           },
-          icon: const Icon(Icons.close, size: 18, color: ArchivePalette.ink),
+          icon: Icon(Icons.close, size: 18, color: tone.ink),
         ),
         prefixIcon: IconButton(
-          icon: const Icon(Icons.search, size: 20, color: ArchivePalette.ink),
+          icon: Icon(Icons.search, size: 20, color: tone.ink),
           onPressed: () {
             widget.onSearch(animeTextController.text);
           },

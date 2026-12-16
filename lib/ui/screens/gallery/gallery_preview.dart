@@ -311,7 +311,7 @@ class _ChromeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? ArchivePalette.error : Colors.white;
+    final color = danger ? ArchiveTone.of(context).error : Colors.white;
     return Tooltip(
       message: label,
       child: InkWell(

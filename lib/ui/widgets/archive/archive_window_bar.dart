@@ -1,4 +1,4 @@
-import 'package:bitsdojo_window/bitsdojo_window.dart';
+﻿import 'package:bitsdojo_window/bitsdojo_window.dart';
 import 'package:flutter/material.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 
@@ -110,8 +110,8 @@ class _ArchiveWindowButtonState extends State<_ArchiveWindowButton> {
 
     if (_isHovered) {
       if (widget.isClose) {
-        bgColor = ArchivePalette.error;
-        iconColor = ArchivePalette.milk; // 白底/奶白图标
+        bgColor = tone.error;
+        iconColor = tone.milk; // 深色下 error 是浅红 → 用深色图标
       } else {
         bgColor = tone.raised;
         iconColor = tone.ink;

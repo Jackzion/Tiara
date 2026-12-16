@@ -34,6 +34,7 @@ class GlobalSearchOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     // 必须自带 Overlay：本层挂在 MaterialApp.builder 里、Navigator 之外，
     // 没有祖先 Overlay。TextField 的选区菜单 / 右键菜单会 debugCheckHasOverlay
     // 并抛 “No Overlay widget found”。
@@ -66,9 +67,7 @@ class GlobalSearchOverlay extends StatelessWidget {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: controller.close,
-                            child: ColoredBox(
-                              color: ArchivePalette.scrim,
-                            ),
+                            child: ColoredBox(color: ArchivePalette.scrim),
                           ),
                         ),
                       // 搜索卡片常驻：关着时用透明色「隐身」，不用 Opacity(0)。
@@ -79,12 +78,11 @@ class GlobalSearchOverlay extends StatelessWidget {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 900),
                             child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 24),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                              ),
                               child: Material(
-                                color: open
-                                    ? searchBarBackground
-                                    : Colors.transparent,
+                                color: open ? tone.surface : Colors.transparent,
                                 // 纸卡必须有一道发丝线，否则在浅色纱幕上几乎看不见
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
@@ -92,7 +90,7 @@ class GlobalSearchOverlay extends StatelessWidget {
                                   ),
                                   side: BorderSide(
                                     color: open
-                                        ? ArchivePalette.hairline
+                                        ? tone.hairline
                                         : Colors.transparent,
                                     width: ArchiveGeometry.hairlineWidth,
                                   ),
@@ -119,43 +117,46 @@ class GlobalSearchOverlay extends StatelessWidget {
                                     child: Shortcuts(
                                       shortcuts:
                                           const <ShortcutActivator, Intent>{
-                                        SingleActivator(LogicalKeyboardKey
-                                                .backspace):
-                                            _DeleteBackwardIntent(),
-                                        SingleActivator(
-                                                LogicalKeyboardKey.delete):
-                                            _DeleteForwardIntent(),
-                                      },
+                                            SingleActivator(
+                                              LogicalKeyboardKey.backspace,
+                                            ): _DeleteBackwardIntent(),
+                                            SingleActivator(
+                                              LogicalKeyboardKey.delete,
+                                            ): _DeleteForwardIntent(),
+                                          },
                                       child: Actions(
                                         actions: <Type, Action<Intent>>{
                                           _DeleteBackwardIntent:
                                               CallbackAction<
-                                                  _DeleteBackwardIntent>(
-                                            onInvoke: (_) {
-                                              if (controller.isComposing) {
-                                                return null;
-                                              }
-                                              controller.applyBackspace();
-                                              return null;
-                                            },
-                                          ),
+                                                _DeleteBackwardIntent
+                                              >(
+                                                onInvoke: (_) {
+                                                  if (controller.isComposing) {
+                                                    return null;
+                                                  }
+                                                  controller.applyBackspace();
+                                                  return null;
+                                                },
+                                              ),
                                           _DeleteForwardIntent:
                                               CallbackAction<
-                                                  _DeleteForwardIntent>(
-                                            onInvoke: (_) {
-                                              if (controller.isComposing) {
-                                                return null;
-                                              }
-                                              controller.applyForwardDelete();
-                                              return null;
-                                            },
-                                          ),
+                                                _DeleteForwardIntent
+                                              >(
+                                                onInvoke: (_) {
+                                                  if (controller.isComposing) {
+                                                    return null;
+                                                  }
+                                                  controller
+                                                      .applyForwardDelete();
+                                                  return null;
+                                                },
+                                              ),
                                         },
                                         child: TextField(
                                           key: const ValueKey(
-                                              'global_search_field'),
-                                          controller:
-                                              controller.textController,
+                                            'global_search_field',
+                                          ),
+                                          controller: controller.textController,
                                           focusNode: controller.fieldFocusNode,
                                           autofocus: true,
                                           autocorrect: false,
@@ -167,19 +168,19 @@ class GlobalSearchOverlay extends StatelessWidget {
                                               SmartQuotesType.disabled,
                                           style: TextStyle(
                                             color: open
-                                                ? ArchivePalette.ink
+                                                ? tone.ink
                                                 : Colors.transparent,
                                             fontSize: 32,
                                             fontWeight: FontWeight.w600,
                                           ),
                                           cursorColor: open
-                                              ? accentAmber
+                                              ? tone.ink
                                               : Colors.transparent,
                                           decoration: InputDecoration(
                                             border: InputBorder.none,
                                             hintText: open ? '搜索番剧…' : '',
-                                            hintStyle: const TextStyle(
-                                              color: posterBorder,
+                                            hintStyle: TextStyle(
+                                              color: tone.muted,
                                               fontSize: 32,
                                               fontWeight: FontWeight.w500,
                                             ),

@@ -102,7 +102,7 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
           epTitle: widget.epTitle,
           bangumiId: widget.animeDetail?.bangumiId,
           type: widget.animeDetail?.type,
-          posterUrl: widget.animeDetail?.imageUrl
+          posterUrl: widget.animeDetail?.imageUrl,
         )
         .catchError((Object error) {
           debugPrint('saveComicRead failed: $error');
@@ -167,7 +167,7 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
     );
     final state = readerAsync.value;
     return Scaffold(
-      backgroundColor: screenBackground,
+      backgroundColor: ArchiveTone.of(context).pageEnd,
       body: Stack(
         children: [
           // 正文：横向画廊
@@ -258,7 +258,8 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
     final hasNext = state.nextEpId != null;
     final loader = ref.read(comicImageLoaderProvider);
     // 保存按钮只作用于「图片页」；当前页是末位「下一章」时不显示
-    final showSave = state.pages.isNotEmpty && _currentPage < state.pages.length;
+    final showSave =
+        state.pages.isNotEmpty && _currentPage < state.pages.length;
     final saveIndex = _currentPage.clamp(0, state.pages.length - 1);
 
     return MouseRegion(
@@ -425,8 +426,9 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     return Container(
-      color: searchBarBackground,
+      color: tone.surface,
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -444,7 +446,10 @@ class _TopBar extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 16),
-                child: Text(pageLabel, style: body2Regular),
+                child: Text(
+                  pageLabel,
+                  style: body2Regular.copyWith(color: tone.muted),
+                ),
               ),
             ],
           ),
@@ -481,8 +486,9 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     return Container(
-      color: searchBarBackground,
+      color: tone.surface,
       child: SafeArea(
         top: false,
         child: Column(
@@ -501,8 +507,8 @@ class _BottomBar extends StatelessWidget {
             LinearProgressIndicator(
               value: progress,
               minHeight: 2,
-              backgroundColor: buttonGrey,
-              color: accentAmber,
+              backgroundColor: tone.hairline,
+              color: tone.ink,
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -515,17 +521,20 @@ class _BottomBar extends StatelessWidget {
                           ? Icons.fit_screen
                           : Icons.width_full,
                       size: 18,
-                      color: ArchivePalette.ink,
+                      color: tone.ink,
                     ),
                     label: Text(
                       fitMode.label,
-                      style: body3Regular.copyWith(color: ArchivePalette.ink),
+                      style: body3Regular.copyWith(color: tone.ink),
                     ),
                   ),
                   const Spacer(),
                   Padding(
                     padding: const EdgeInsets.only(right: 16),
-                    child: Text(pageLabel, style: body3Regular),
+                    child: Text(
+                      pageLabel,
+                      style: body3Regular.copyWith(color: tone.muted),
+                    ),
                   ),
                 ],
               ),
@@ -550,7 +559,7 @@ class _NextChapterPage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.menu_book, color: iconPlaceholder, size: 48),
+          Icon(Icons.menu_book, color: ArchiveTone.of(context).muted, size: 48),
           const SizedBox(height: 16),
           FilledButton(onPressed: onTap, child: Text('下一章 · $title')),
         ],
@@ -688,7 +697,11 @@ class _PageError extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.broken_image, color: iconPlaceholder, size: 40),
+          Icon(
+            Icons.broken_image,
+            color: ArchiveTone.of(context).muted,
+            size: 40,
+          ),
           const SizedBox(height: 8),
           TextButton(onPressed: onRetry, child: const Text('加载失败 · 重试')),
           if (detail != null)
@@ -699,7 +712,9 @@ class _PageError extends StatelessWidget {
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: body3Regular.copyWith(color: dangerRed),
+                style: body3Regular.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
               ),
             ),
         ],

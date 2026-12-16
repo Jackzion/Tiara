@@ -187,7 +187,7 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
                           Expanded(
                             child: ArchiveCode(
                               'STALE / 更新失败 · 显示 ${_staleLabel(detailState.fetchedAt)}',
-                              color: ArchivePalette.warning,
+                              color: ArchiveTone.of(context).warning,
                             ),
                           ),
                           ArchiveTextButton(

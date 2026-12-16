@@ -27,7 +27,12 @@ class VideoPage extends ConsumerStatefulWidget {
 
   final AnimeDetails? animeDetail;
 
-  const VideoPage(this.animeVideo, this.playContext, this.animeDetail, {super.key});
+  const VideoPage(
+    this.animeVideo,
+    this.playContext,
+    this.animeDetail, {
+    super.key,
+  });
   @override
   ConsumerState<VideoPage> createState() => _VideoPageState();
 }
@@ -74,8 +79,9 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     player.stream.error.listen((String error) {
       debugPrint('Player error: $error');
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('视频错误: $error')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('视频错误: $error')));
       }
     });
 
@@ -164,10 +170,8 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     final play = widget.playContext;
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: screenBackground,
-        leading: BackButton(
-          onPressed: () => context.router.maybePop(),
-        ),
+        backgroundColor: ArchiveTone.of(context).surface,
+        leading: BackButton(onPressed: () => context.router.maybePop()),
         centerTitle: false,
         title: Text(
           play?.title ?? 'Back',
@@ -176,15 +180,13 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           overflow: TextOverflow.ellipsis,
         ),
       ),
-      body: play?.rule == null
-          ? _buildTrailerBody()
-          : _buildOnlineBody(play!),
+      body: play?.rule == null ? _buildTrailerBody() : _buildOnlineBody(play!),
     );
   }
 
   Widget _buildOnlineBody(PlayContext play) {
     return Container(
-      color: screenBackground,
+      color: ArchiveTone.of(context).pageEnd,
       width: double.infinity,
       height: double.infinity,
       child: Row(
@@ -214,7 +216,10 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                         children: [
                           const CircularProgressIndicator(),
                           addVerticalSpace(12),
-                          Text('正在解析视频源…', style: body2Regular.copyWith(color: Colors.white)),
+                          Text(
+                            '正在解析视频源…',
+                            style: body2Regular.copyWith(color: Colors.white),
+                          ),
                         ],
                       ),
                     ),
@@ -232,9 +237,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                             Text(
                               _playError!,
                               textAlign: TextAlign.center,
-                              style: body2Regular.copyWith(
-                                color: Colors.white,
-                              ),
+                              style: body2Regular.copyWith(color: Colors.white),
                             ),
                             addVerticalSpace(16),
                             Row(
@@ -275,13 +278,14 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   }
 
   Widget _buildEpisodePanel(PlayContext play) {
+    final tone = ArchiveTone.of(context);
     return Container(
-      color: searchBarBackground,
+      color: tone.surface,
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('线路', style: body2Bold),
+          Text('线路', style: body2Bold.copyWith(color: tone.ink)),
           addVerticalSpace(8),
           Wrap(
             spacing: 8,
@@ -295,7 +299,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
             ],
           ),
           addVerticalSpace(12),
-          Text('分集', style: body2Bold),
+          Text('分集', style: body2Bold.copyWith(color: tone.ink)),
           addVerticalSpace(8),
           Expanded(
             child: GridView.builder(
@@ -314,15 +318,13 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                   child: Container(
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: selected
-                          ? accentAmber
-                          : buttonGrey,
+                      color: selected ? tone.ink : tone.raised,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       _episodeDisplayName(play, _roadIndex, i),
                       style: body3Regular.copyWith(
-                        color: selected ? onAccent : ArchivePalette.ink,
+                        color: selected ? tone.milk : tone.ink,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -339,7 +341,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   // 预告 trailer 视频渲染区
   Widget _buildTrailerBody() {
     return Container(
-      color: screenBackground,
+      color: ArchiveTone.of(context).pageEnd,
       width: double.infinity,
       height: double.infinity,
       child: Stack(
@@ -359,7 +361,10 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                   children: [
                     const CircularProgressIndicator(),
                     addVerticalSpace(12),
-                    Text('正在解析预告片…', style: body2Regular.copyWith(color: Colors.white)),
+                    Text(
+                      '正在解析预告片…',
+                      style: body2Regular.copyWith(color: Colors.white),
+                    ),
                   ],
                 ),
               ),
@@ -392,7 +397,6 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       ),
     );
   }
-
 
   /// 解析并播放当前 (_roadIndex, _episodeIndex) -> sourceurl -> media_kit 开流
   Future<void> _playEpisode() async {

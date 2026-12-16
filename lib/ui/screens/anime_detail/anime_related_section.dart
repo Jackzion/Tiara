@@ -287,7 +287,7 @@ class _StaffError extends StatelessWidget {
           children: [
             const ArchiveCode('PRODUCTION'),
             const Spacer(),
-            const ArchiveCode('加载失败', color: ArchivePalette.error),
+            ArchiveCode('加载失败', color: tone.error),
           ],
         ),
         const SizedBox(height: 10),

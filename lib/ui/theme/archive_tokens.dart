@@ -167,11 +167,15 @@ class ArchiveTone extends ThemeExtension<ArchiveTone> {
     required this.thumb,
     required this.scrim,
     required this.scrimStrong,
+    required this.error,
+    required this.success,
+    required this.warning,
   });
 
   final Color pageStart, pageEnd, surface, milk, raised, raisedHigh;
   final Color ink, muted, hairline, hairlineStrong, active, track, thumb;
   final Color scrim, scrimStrong;
+  final Color error, success, warning;
 
   /// 优先读主题扩展；遇到没有扩展的嵌套 ThemeData 时按当前 ColorScheme 现算，
   /// 避免因为某个包自建 Theme 而整页崩掉。
@@ -202,16 +206,14 @@ class ArchiveTone extends ThemeExtension<ArchiveTone> {
       active: dark
           ? Color.lerp(s.surface, s.primary, .62)!
           : const Color(0xFF868580),
-      track: Color.lerp(
-        s.surface,
-        s.onSurface,
-        dark ? .16 : .10,
-      )!,
+      track: Color.lerp(s.surface, s.onSurface, dark ? .16 : .10)!,
       thumb: dark ? s.onSurface : ArchivePalette.milk,
       scrim: dark ? const Color(0xB3121212) : ArchivePalette.scrim,
-      scrimStrong: dark
-          ? const Color(0xD90F0F0F)
-          : ArchivePalette.scrimStrong,
+      scrimStrong: dark ? const Color(0xD90F0F0F) : ArchivePalette.scrimStrong,
+      // 语义色：深色下提亮，避免砖红/苔绿在深底上看不清
+      error: dark ? const Color(0xFFD08B84) : ArchivePalette.error,
+      success: dark ? const Color(0xFF8FBF9F) : ArchivePalette.success,
+      warning: dark ? const Color(0xFFD9B36A) : ArchivePalette.warning,
     );
   }
 
@@ -232,6 +234,9 @@ class ArchiveTone extends ThemeExtension<ArchiveTone> {
     Color? thumb,
     Color? scrim,
     Color? scrimStrong,
+    Color? error,
+    Color? success,
+    Color? warning,
   }) => ArchiveTone(
     pageStart: pageStart ?? this.pageStart,
     pageEnd: pageEnd ?? this.pageEnd,
@@ -248,6 +253,9 @@ class ArchiveTone extends ThemeExtension<ArchiveTone> {
     thumb: thumb ?? this.thumb,
     scrim: scrim ?? this.scrim,
     scrimStrong: scrimStrong ?? this.scrimStrong,
+    error: error ?? this.error,
+    success: success ?? this.success,
+    warning: warning ?? this.warning,
   );
 
   @override
@@ -270,6 +278,9 @@ class ArchiveTone extends ThemeExtension<ArchiveTone> {
       thumb: c(thumb, other.thumb),
       scrim: c(scrim, other.scrim),
       scrimStrong: c(scrimStrong, other.scrimStrong),
+      error: c(error, other.error),
+      success: c(success, other.success),
+      warning: c(warning, other.warning),
     );
   }
 }
