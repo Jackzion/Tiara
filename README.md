@@ -7,12 +7,12 @@ Flutter 跨端动漫 / 漫画 / 轻小说档案与阅读应用：新番周历、
 ## 功能概览
 
 ### 首页 · 新番周历 + 追更
-- **新番周历**：`/calendar` 一次请求按周一分组；**今天默认展开**成可横滑的卡片架（封面 + 评分角标），其他天折叠成「星期 + 日期 + 三张叠放小封面 + N 部」，点一天切换展开
-- **追更三列**：`TV / 番剧`、`COMIC / 漫画`、`NOVEL / 小说`，只显示有更新的条目，点条目进详情（漫画 / 小说也可直接读最新）
+- **新番周历**：`/calendar` 一次请求按周一分组；**今天默认展开**成 Wrap 卡片架（封面 + 评分角标，按可用宽度换行、全部展示），其他天折叠成「星期 + 日期 + 三张叠放小封面 + N 部」，点一天切换展开
+- **追更三列**：`TV / 番剧`、`COMIC / 漫画`、`NOVEL / 小说`，显示全部追更条目（有更新的排前 + 苔绿标记），点条目进详情（漫画 / 小说也可直接读最新）
 - 首页只发 **1 个请求**（`/calendar`）
 
 ### 收藏 · 继续观看 + 收藏与追更
-- 顶部 `01 / RESUME` 继续观看（横滑卡片，带进度条）
+- 顶部 `01 / RESUME` 继续观看（Wrap 卡片，带进度条，全部展示）
 - 下面是一条「收藏与追更」合并列表：**有更新的排最前**，其余按最近阅读；每页 12 条 + 底部 `archive_pager`
 - 行内动作随状态变：有更新 → 「读最新」（直接进最新一话 / 一集），否则「阅读」（回上次位置）；收藏中可「取消收藏」，读过未收藏显示「未收藏」
 
@@ -52,9 +52,10 @@ Flutter 跨端动漫 / 漫画 / 轻小说档案与阅读应用：新番周历、
 - 系统代理：WebView2 走系统代理；`youtube_explode` / mpv 可按需接管
 
 ### 平台与界面
-- 4 个导航槽位：**Home / Genre / Favorites / Gallery**；小屏底部栏，中大屏 NavigationRail
-- 桌面窗口最小 700×600；主题「纸与档案（Paper & Archive）」（纸底 / 墨字 / 发丝线，含深色）
-- 全局搜索（悬浮唤起层）、Toast 队列、`Archive*` 档案风组件
+- 5 个导航槽位：**Home / Genre / Favorites / Gallery / Settings**；小屏底部栏，中大屏 NavigationRail（固定标准形态，不随窗宽变 extended）
+- 桌面窗口最小 700×600；主题「纸与档案（Paper & Archive）」（纸底 / 墨字 / 发丝线）；设置页可切换 **浅色 / 深色**（prefs 持久化，启动时预读避免首帧闪烁）
+- 设置页：外观（浅 / 深主题）+ 规则管理（Kazumi 规则导入 / 启停 / 删除）
+- 全局搜索（悬浮唤起层，Ctrl+K）、Toast 队列、`Archive*` 档案风组件
 - 可执行文件名：Windows 为 **`tiara.exe`**（见下方「Windows 注意」）
 - Web：`sqlite3.wasm` + `drift_worker.js`，收藏可跨刷新保留
 
@@ -217,7 +218,7 @@ flutter build windows
 
 ## 已实现 / 待实现
 
-- [x] 主框架（自适应导航：Home / Genre / Favorites / Gallery）
+- [x] 主框架（自适应导航：Home / Genre / Favorites / Gallery / Settings）
 - [x] 首页：新番周历（今天展开卡片架）+ 追更三列
 - [x] Bangumi 搜索 / 日历 / 详情 / 角色 / 条目短评
 - [x] AniList 横幅与 PV 补充
@@ -226,14 +227,14 @@ flutter build windows
 - [x] 收藏页：继续观看 + 收藏与追更合并 feed + `archive_pager`
 - [x] 图库：sources 树、搜索、网格 / 列表、分页、大图查看器（翻页 / 缩放 / 键盘）、删除确认 + toast
 - [x] 详情页（信息布局、预告、收藏按钮）
-- [x] 规则导入与管理（Kazumi JSON / 链接）
+- [x] 规则导入与管理（Kazumi JSON / 链接，入口：设置 → 规则管理）
 - [x] 选源面板多源并行搜索
 - [x] 线路 / 分集解析与跨集切换
 - [x] 无头 WebView 取正片直链 → media_kit 播放
 - [x] YouTube 预告 / PV：youtube_explode 取流播放
 - [x] 系统代理读取与 mpv http-proxy 透出
 - [x] 漫画阅读器（Kazumi 规则 / QuickJS）+ 小说阅读器（wenku8）
-- [x] 「纸与档案（Paper & Archive）」主题（浅 / 深）
+- [x] 「纸与档案（Paper & Archive）」主题（浅 / 深）+ 设置页切换（prefs 持久化）
 - [x] 应用名 Tiara、Windows exe `tiara.exe`、launcher icons 流水线
 - [x] Web / 桌面基础适配
 - [ ] 正片流下载 / 离线缓存
