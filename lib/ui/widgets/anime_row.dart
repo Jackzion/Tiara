@@ -14,11 +14,14 @@ TextStyle _rowText(
   return roboto.copyWith(fontSize: size, fontWeight: weight, color: color);
 }
 
-/// 作品规模文案：书籍用卷数（无 vols 回退 eps），动画用话数
+/// 作品规模文案：书籍优先卷数（无卷数回退话数），动画用话数
 String? scaleTextOf(Anime anime) {
   if (anime.subjectType == 1) {
-    final n = anime.vols ?? anime.episodes;
-    return n == null ? null : '$n卷';
+    final vols = anime.vols;
+    if (vols != null && vols > 0) {
+      return '$vols卷';
+    }
+    return anime.episodes == null ? null : '${anime.episodes}话';
   }
   return anime.episodes == null ? null : '${anime.episodes}话';
 }
