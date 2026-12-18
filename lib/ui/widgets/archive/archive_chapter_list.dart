@@ -94,7 +94,7 @@ class _ArchiveChapterListState extends State<ArchiveChapterList> {
     }
   }
 
-  /// 列数依赖实际宽度；先建 controller，首帧布局完成后再按真实视口居中当前章。
+  /// 列数依赖实际宽度；先建 controller，首帧布局完成后再按真实视口居首行当前章。
   ScrollController _ensureController(List<_CatalogRow> rows) {
     final existing = _controller;
     if (existing != null) return existing;
@@ -104,7 +104,7 @@ class _ArchiveChapterListState extends State<ArchiveChapterList> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !controller.hasClients) return;
-      final target = _centerOffset(rows, controller.position);
+      final target = _topOffset(rows, controller.position);
       if ((controller.offset - target).abs() > 0.5) {
         controller.jumpTo(target);
       }
@@ -114,8 +114,8 @@ class _ArchiveChapterListState extends State<ArchiveChapterList> {
     return controller;
   }
 
-  /// 用真实 viewportDimension / maxScrollExtent 算当前章的居中偏移。
-  double _centerOffset(List<_CatalogRow> rows, ScrollPosition position) {
+  /// 用真实 viewportDimension / maxScrollExtent 算当前章的居首行偏移。
+  double _topOffset(List<_CatalogRow> rows, ScrollPosition position) {
     final index = rows.indexWhere(
       (row) =>
           !row.isVolume && row.chapters.any((c) => c.id == widget.currentId),
@@ -126,9 +126,7 @@ class _ArchiveChapterListState extends State<ArchiveChapterList> {
     for (var i = 0; i < index; i++) {
       offset += rows[i].extent;
     }
-    final rowExtent = rows[index].extent;
-    final target = offset + rowExtent / 2 - position.viewportDimension / 2;
-    return target.clamp(0.0, position.maxScrollExtent).toDouble();
+    return offset.clamp(0.0, position.maxScrollExtent).toDouble();
   }
 
   String _pad(int value, [int width = 3]) =>
