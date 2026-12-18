@@ -30,6 +30,9 @@ class Anime {
   /// 集数
   final int? episodes;
 
+  /// 在看人数（Bangumi collection.doing，可能为空）
+  final int? doing;
+
   /// 放送形式（TV/剧场版/OVA 等）
   final String? type;
 
@@ -52,6 +55,7 @@ class Anime {
     this.score,
     this.rank,
     this.episodes,
+    this.doing,
     this.type,
     this.bannerImage,
     this.subjectType,
@@ -62,6 +66,7 @@ class Anime {
   factory Anime.fromBangumi(Map<String, dynamic> json) {
     final images = json['images'] as Map<String, dynamic>?;
     final rating = json['rating'] as Map<String, dynamic>?;
+    final collection = json['collection'] as Map<String, dynamic>?;
     final nameCn = json['name_cn'] as String?;
     final name = json['name'] as String?;
     return Anime(
@@ -74,6 +79,7 @@ class Anime {
       score: parseDouble(rating?['score']),
       rank: parseInt(json['rank'] ?? rating?['rank']),
       episodes: parseInt(json['eps'] ?? json['total_episodes']),
+      doing: parseInt(collection?['doing']),
       type: json['platform'] as String?,
       subjectType: parseInt(json['type']),
       vols: parseInt(json['volumes']),

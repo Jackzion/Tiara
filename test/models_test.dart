@@ -50,6 +50,7 @@ void main() {
       expect(anime.aired, DateTime(2026, 7, 6));
       expect(anime.rank, 9953);
       expect(anime.score, 4.9);
+      expect(anime.doing, 1405);
     });
 
     test('name_cn 为空时回退日文名', () {
