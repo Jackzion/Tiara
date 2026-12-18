@@ -86,24 +86,25 @@ class _ArchiveCommentCardState extends State<ArchiveCommentCard> {
           // ── 正文（BBCode 一期按纯文本渲染） ───────────────────
           if (comment.comment.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(
-              comment.comment,
-              maxLines: _expanded ? null : _collapsedLines,
-              overflow: _expanded ? null : TextOverflow.ellipsis,
-              style: ArchiveType.bodyRegular.copyWith(
-                color: tone.ink.withValues(alpha: 0.82),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _collapsible
+                  ? () => setState(() => _expanded = !_expanded)
+                  : null,
+              child: Stack(
+                children: [
+                  Text(
+                    comment.comment,
+                    maxLines: _expanded ? null : _collapsedLines,
+                    overflow: _expanded ? null : TextOverflow.ellipsis,
+                    style: ArchiveType.bodyRegular.copyWith(
+                      color: tone.ink.withValues(alpha: 0.82),
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (_collapsible) ...[
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ArchiveTextButton(
-                  onPressed: () => setState(() => _expanded = !_expanded),
-                  child: Text(_expanded ? '收起' : '展开'),
-                ),
-              ),
-            ],
           ],
         ],
       ),
@@ -133,7 +134,11 @@ class _Avatar extends StatelessWidget {
       child: url.isEmpty
           ? CircleAvatar(
               backgroundColor: tone.raised,
-              child: Icon(Icons.person_outline_rounded, color: tone.muted, size: 18),
+              child: Icon(
+                Icons.person_outline_rounded,
+                color: tone.muted,
+                size: 18,
+              ),
             )
           : ClipOval(
               child: Image(
