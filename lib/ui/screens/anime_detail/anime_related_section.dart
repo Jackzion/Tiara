@@ -42,7 +42,10 @@ class AnimeRelatedSection extends ConsumerStatefulWidget {
       _AnimeRelatedSectionState();
 }
 
-class _AnimeRelatedSectionState extends ConsumerState<AnimeRelatedSection> {
+class _AnimeRelatedSectionState extends ConsumerState<AnimeRelatedSection> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   _RelatedTab _tab = _RelatedTab.characters;
 
   @override
