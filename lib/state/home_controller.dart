@@ -10,12 +10,6 @@ class HomeState {
 
   /// 周一到周日，[CalendarDay.animes] 按在看人数降序
   final List<CalendarDay> days;
-
-  /// 本周总条目数
-  int get total => days.fold(0, (sum, day) => sum + day.animes.length);
-
-  /// 今天的放送
-  CalendarDay? get today => days.where((day) => day.isToday).firstOrNull;
 }
 
 /// 首页控制器
