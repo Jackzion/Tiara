@@ -112,7 +112,9 @@ class AnimeDetailController extends _$AnimeDetailController {
     _refreshing = true;
     final current = state.value;
     if (current != null) {
-      state = AsyncData(current.copyWith(refreshing: true, refreshFailed: false));
+      state = AsyncData(
+        current.copyWith(refreshing: true, refreshFailed: false),
+      );
     }
     try {
       final snapshot = await ref
@@ -127,9 +129,7 @@ class AnimeDetailController extends _$AnimeDetailController {
       final old = state.value;
       if (old != null) {
         // 关键：旧数据继续用，只标记失败
-        state = AsyncData(
-          old.copyWith(refreshing: false, refreshFailed: true),
-        );
+        state = AsyncData(old.copyWith(refreshing: false, refreshFailed: true));
       }
     } finally {
       _refreshing = false;
@@ -138,8 +138,27 @@ class AnimeDetailController extends _$AnimeDetailController {
 
   /// 切换收藏状态
   Future<void> toggleFavorite() async {
+    final details = state.value?.animeDetails;
+    if (details == null) return;
     final favoriteRepository = ref.read(favoriteRepositoryProvider);
-    await favoriteRepository.toggleFavorite(Anime(bangumiId: animeId));
+    // 详情页收藏一定要把已加载的标题/封面/类型一起写进 library_entry，
+    // 不能只构造一个只有 bangumiId 的 Anime，否则会落出空标题空封面的脏行。
+    await favoriteRepository.toggleFavorite(
+      Anime(
+        bangumiId: details.bangumiId,
+        title: details.title ?? details.titleJapanese,
+        titleJapanese: details.titleJapanese,
+        image: details.image,
+        synopsis: details.synopsis,
+        aired: details.year == null ? null : DateTime(details.year!),
+        score: details.score,
+        rank: details.rank,
+        episodes: details.episodes,
+        type: details.type,
+        subjectType: details.subjectType,
+        vols: details.vols,
+      ),
+    );
     if (!ref.mounted) return;
     state = AsyncData(
       state.value!.copyWith(isFavorite: favoriteRepository.isFavorite(animeId)),
