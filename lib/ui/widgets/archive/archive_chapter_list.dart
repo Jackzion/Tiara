@@ -94,41 +94,41 @@ class _ArchiveChapterListState extends State<ArchiveChapterList> {
     }
   }
 
-  /// 列数依赖实际宽度，所以控制器在首次布局时创建，首帧就落在当前章。
+  /// 列数依赖实际宽度；先建 controller，首帧布局完成后再按真实视口居中当前章。
   ScrollController _ensureController(List<_CatalogRow> rows) {
     final existing = _controller;
     if (existing != null) return existing;
-    final start = _startOffset(rows);
-    _scrolled = start > 0.5;
-    _atEnd = start >= _maxOffset(rows) - 1;
-    final controller = ScrollController(initialScrollOffset: start);
+    final controller = ScrollController();
     controller.addListener(_syncScrollState);
-    return _controller = controller;
+    _controller = controller;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !controller.hasClients) return;
+      final target = _centerOffset(rows, controller.position);
+      if ((controller.offset - target).abs() > 0.5) {
+        controller.jumpTo(target);
+      }
+      _syncScrollState();
+    });
+
+    return controller;
   }
 
-  /// 目录内容的可滚动上限。
-  double _maxOffset(List<_CatalogRow> rows) {
-    final content = rows.fold<double>(0, (sum, row) => sum + row.extent);
-    final viewport = widget.maxHeight - _catalogHeaderHeight;
-    return (content + _catalogListBottom - viewport)
-        .clamp(0.0, double.infinity)
-        .toDouble();
-  }
-
-  /// 当前章的起始偏移，上下各留一半目录高度作上下文。
-  double _startOffset(List<_CatalogRow> rows) {
+  /// 用真实 viewportDimension / maxScrollExtent 算当前章的居中偏移。
+  double _centerOffset(List<_CatalogRow> rows, ScrollPosition position) {
     final index = rows.indexWhere(
       (row) =>
           !row.isVolume && row.chapters.any((c) => c.id == widget.currentId),
     );
-    if (index <= 0) return 0;
+    if (index < 0) return 0;
 
     var offset = 0.0;
     for (var i = 0; i < index; i++) {
       offset += rows[i].extent;
     }
-    final viewport = widget.maxHeight - _catalogHeaderHeight;
-    return (offset - viewport / 2).clamp(0.0, _maxOffset(rows)).toDouble();
+    final rowExtent = rows[index].extent;
+    final target = offset + rowExtent / 2 - position.viewportDimension / 2;
+    return target.clamp(0.0, position.maxScrollExtent).toDouble();
   }
 
   String _pad(int value, [int width = 3]) =>
