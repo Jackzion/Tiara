@@ -4,6 +4,7 @@ import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/models/comic_source.dart';
 import 'package:movies/state/comic_source_controller.dart';
 import 'package:movies/ui/theme/theme.dart';
+import 'package:movies/ui/widgets/archive/archive_number_pager_button.dart';
 import 'package:movies/utils/utils.dart';
 
 /// 选图源结果（Phase 3 阅读器的入参前身）
@@ -251,16 +252,20 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: state.chapters.isEmpty
-                ? Text('暂无章节', style: body3Regular.copyWith(color: posterBorder))
+                ? Text(
+                    '暂无章节',
+                    style: body3Regular.copyWith(color: posterBorder),
+                  )
                 : Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
                       for (final chapter in state.chapters)
-                        ActionChip(
-                          label: Text(chapter.title, style: body3Regular),
-                          onPressed: () => _onTapChapter(match, chapter),
-                        ),
+                      ArchiveNumberPagerButton(
+                        label: chapter.title,
+                        selected: isSelected,
+                        onTap: () => _onTapChapter(match, chapter),
+                      ),
                     ],
                   ),
           ),
@@ -295,11 +300,8 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
       Navigator.of(context).pop();
       logError('[ComicSourceSheet]获取章节失败：$e');
       // 210 = 图源 API 限频（拷贝漫画等），给用户可行动的话术
-      final msg = e.toString().contains('210')
-          ? '访问太频繁，请稍后再试'
-          : '获取章节失败：$e';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(msg)));
+      final msg = e.toString().contains('210') ? '访问太频繁，请稍后再试' : '获取章节失败：$e';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 

@@ -9,6 +9,7 @@ import 'package:movies/providers.dart';
 import 'package:movies/services/follow/follow_providers.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_chapter_list.dart';
+import 'package:movies/ui/widgets/archive/archive_number_pager_button.dart';
 import 'package:movies/ui/widgets/archive/archive_synopsis_block.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 
@@ -180,6 +181,18 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
             title: '小说章节',
             collapsedHeight: 200,
             child: _buildNovelChapterList(resume),
+          ),
+        if (resume != null && resume.isAnime && (details.episodes ?? 0) > 0)
+          ArchiveSynopsisBlock(
+            code: 'CATALOG',
+            title: 'TV 话数',
+            collapsedHeight: 200,
+            child: ArchiveContentPager(
+              items: List.generate(details.episodes!, (i) => '${i + 1}'),
+              selectedIndex: resume.lastEpisode,
+              onTap: widget.onEpisodeTap,
+              width: 16,
+            ),
           ),
       ],
     );

@@ -315,7 +315,9 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
       fillHeight: isWide,
       resume: resume,
       onResume: resume == null ? null : () => _resumePlay(resume, details),
-      onEpisodeTap: (ep) => _openSourceSheet(details, preferredEpisode: ep),
+      onEpisodeTap: resume == null
+          ? null
+          : (ep) => _playEpisode(resume, details, ep),
       onComicEpisodeTap: resume == null
           ? null
           : (resume, epId) async {
@@ -484,11 +486,20 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
       return;
     }
 
+    await _playEpisode(resume, details, resume.lastEpisode);
+  }
+
+  /// TV 话数直跳：有完整规则 / 线路时直接带所点集号进播放页；
+  /// 上下文不完整（旧数据 / 规则被删）则退回选源面板并预填该集。
+  Future<void> _playEpisode(
+    LibraryResume resume,
+    AnimeDetails details,
+    int? episode,
+  ) async {
     final rule = decodeRule(resume.ruleJson);
     final roads = decodeRoads(resume.roadsJson);
     if (rule == null || roads.isEmpty) {
-      // 上下文不完整（旧数据 / 规则被删）：重新选源，但把上次的集号带上
-      await _openSourceSheet(details, preferredEpisode: resume.lastEpisode);
+      await _openSourceSheet(details, preferredEpisode: episode);
       return;
     }
     await context.router.push(
@@ -500,7 +511,7 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
           detailUrl: resume.detailUrl ?? '',
           roads: roads,
           rule: rule,
-          preferredEpisode: resume.lastEpisode,
+          preferredEpisode: episode,
           preferredRoadIndex: resume.lastRoadIndex,
         ),
         animeDetail: details,
