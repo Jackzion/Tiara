@@ -1,4 +1,4 @@
-﻿import 'package:drift/drift.dart';
+import 'package:drift/drift.dart';
 import 'package:movies/data/database/drift/anime_database.dart';
 import 'package:movies/data/database/models/database_models.dart';
 
@@ -39,6 +39,7 @@ class LibraryEntryDao {
           LibraryEntryCompanion.insert(
             uid: _animeUid(favorite.animeId),
             bangumiId: Value(favorite.animeId),
+            type: Value(favorite.type),
             title: favorite.title,
             posterUrl: Value(favorite.posterPath),
             favorite: Value(favorite.favorite),
@@ -48,6 +49,9 @@ class LibraryEntryDao {
           onConflict: DoUpdate(
             (old) => LibraryEntryCompanion(
               bangumiId: Value(favorite.animeId),
+              type: favorite.type == null
+                  ? const Value.absent()
+                  : Value(favorite.type!),
               title: Value(favorite.title),
               posterUrl: Value(favorite.posterPath),
               favorite: Value(favorite.favorite),
@@ -235,6 +239,7 @@ class LibraryEntryDao {
     id: row.id,
     animeId: row.bangumiId ?? 0,
     posterPath: row.posterUrl,
+    type: row.type,
     bannerPath: null,
     favorite: row.favorite,
     popularity: 0,

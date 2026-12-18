@@ -49,6 +49,7 @@ class FavoriteRepository {
         id: anime.animeId,
         animeId: anime.animeId,
         posterPath: anime.image,
+        type: anime.type,
         favorite: true,
         popularity: anime.score ?? 0,
         releaseDate: anime.aired ?? DateTime.now(),

@@ -10,6 +10,9 @@ class DBFavorite {
   /// 封面图 URL/路径
   final String posterPath;
 
+  /// 条目类型（TV / 剧场版 / 漫画 / 小说…）
+  final String? type;
+
   /// 宽幅横幅 URL/路径（可空）
   final String? bannerPath;
 
@@ -32,6 +35,7 @@ class DBFavorite {
     required this.id,
     required this.animeId,
     required this.posterPath,
+    this.type,
     this.bannerPath,
     required this.favorite,
     required this.popularity,
@@ -45,10 +49,12 @@ class DBFavorite {
       id: json['id'] as int? ?? 0,
       animeId: json['animeId'] as int? ?? 0,
       posterPath: json['posterPath'] as String? ?? '',
+      type: json['type'] as String?,
       bannerPath: json['bannerPath'] as String?,
       favorite: json['favorite'] as bool? ?? true,
       popularity: (json['popularity'] as num?)?.toDouble() ?? 0,
-      releaseDate: DateTime.tryParse(json['releaseDate'] as String? ?? '') ??
+      releaseDate:
+          DateTime.tryParse(json['releaseDate'] as String? ?? '') ??
           DateTime.now(),
       title: json['title'] as String? ?? '',
       overview: json['overview'] as String? ?? '',
@@ -56,14 +62,15 @@ class DBFavorite {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'animeId': animeId,
-        'posterPath': posterPath,
-        'bannerPath': bannerPath,
-        'favorite': favorite,
-        'popularity': popularity,
-        'releaseDate': releaseDate.toIso8601String(),
-        'title': title,
-        'overview': overview,
-      };
+    'id': id,
+    'animeId': animeId,
+    'posterPath': posterPath,
+    'type': type,
+    'bannerPath': bannerPath,
+    'favorite': favorite,
+    'popularity': popularity,
+    'releaseDate': releaseDate.toIso8601String(),
+    'title': title,
+    'overview': overview,
+  };
 }
