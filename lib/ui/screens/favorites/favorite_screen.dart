@@ -204,28 +204,38 @@ class _FavoriteScreenState extends ConsumerState<FavoriteScreen> {
         const SizedBox(height: 10),
         SizedBox(
           height: 40,
-          child: Row(
-            children: [
-              ArchiveCode(
-                'PAGE ${(page + 1).toString().padLeft(2, '0')} / '
-                '${totalPages.toString().padLeft(2, '0')}',
-                color: tone.muted,
-              ),
-              const SizedBox(width: 18),
-              // ArchiveFocusPager 内部用 LayoutBuilder → 必须给有界宽度
-              Expanded(
-                child: ArchiveFocusPager(
-                  page: page,
-                  totalPages: totalPages,
-                  onPageChanged: (next) => setState(() => _page = next),
-                ),
-              ),
-              const SizedBox(width: 18),
-              ArchiveCode(
-                '${start + 1}–${start + shown} / $total',
-                color: tone.muted,
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // 手机竖屏：左右两侧的页码/范围文案让位给翻页器
+              final compact = constraints.maxWidth < 480;
+              return Row(
+                children: [
+                  if (!compact) ...[
+                    ArchiveCode(
+                      'PAGE ${(page + 1).toString().padLeft(2, '0')} / '
+                      '${totalPages.toString().padLeft(2, '0')}',
+                      color: tone.muted,
+                    ),
+                    const SizedBox(width: 18),
+                  ],
+                  // ArchiveFocusPager 内部用 LayoutBuilder → 必须给有界宽度
+                  Expanded(
+                    child: ArchiveFocusPager(
+                      page: page,
+                      totalPages: totalPages,
+                      onPageChanged: (next) => setState(() => _page = next),
+                    ),
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 18),
+                    ArchiveCode(
+                      '${start + 1}–${start + shown} / $total',
+                      color: tone.muted,
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
         ),
       ],

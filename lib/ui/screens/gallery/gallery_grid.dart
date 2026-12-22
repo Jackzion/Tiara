@@ -5,6 +5,7 @@ import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/ui/screens/gallery/gallery_utils.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 列数：1280 窗宽（extended rail 256 + sources 240）主区约 640 → 3 列
 int galleryColumnsFor(double width) {
@@ -96,6 +97,59 @@ class _GalleryCardState extends State<_GalleryCard> {
     super.dispose();
   }
 
+  /// 触屏没有 hover：长按卡片弹出操作面板（显示位置 / 删除）
+  Future<void> _showTouchActions() async {
+    final tone = ArchiveTone.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: tone.surface,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  widget.row.fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ArchiveType.code.copyWith(color: tone.ink),
+                ),
+              ),
+            ),
+            if (isDesktop())
+              ListTile(
+                leading: Icon(Icons.folder_open_rounded, color: tone.ink),
+                title: Text(
+                  '显示位置',
+                  style: ArchiveType.body.copyWith(color: tone.ink),
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  widget.onReveal();
+                },
+              ),
+            ListTile(
+              leading: Icon(Icons.delete_outline_rounded, color: tone.error),
+              title: Text(
+                '删除',
+                style: ArchiveType.body.copyWith(color: tone.error),
+              ),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                widget.onDelete();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tone = ArchiveTone.of(context);
@@ -106,6 +160,7 @@ class _GalleryCardState extends State<_GalleryCard> {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: widget.onTap,
+        onLongPress: _showTouchActions,
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -371,10 +426,11 @@ class GalleryListView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                ArchiveTextButton(
-                  onPressed: () => onReveal(row),
-                  child: const Text('显示位置'),
-                ),
+                if (isDesktop())
+                  ArchiveTextButton(
+                    onPressed: () => onReveal(row),
+                    child: const Text('显示位置'),
+                  ),
                 ArchiveTextButton(
                   onPressed: () => onDelete(row),
                   child: Text('删除', style: TextStyle(color: tone.error)),

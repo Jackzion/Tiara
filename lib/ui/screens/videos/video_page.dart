@@ -185,155 +185,269 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   }
 
   Widget _buildOnlineBody(PlayContext play) {
+    final tone = ArchiveTone.of(context);
     return Container(
-      color: ArchiveTone.of(context).pageEnd,
+      color: tone.pageEnd,
       width: double.infinity,
       height: double.infinity,
-      child: Row(
-        children: [
-          // 左：播放器
-          Expanded(
-            flex: 3,
-            child: Stack(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 760;
+          if (wide) {
+            // 宽屏（桌面 / 平板横屏）：左播放器 + 右侧线路分集栏
+            return Row(
               children: [
-                Positioned.fill(
-                  // 视频渲染区:Video widget + VideoController
-                  child: Video(
-                    controller: controller,
-                    fit: BoxFit.contain,
-                    controls: (VideoState state) {
-                      return MaterialVideoControls(state);
-                    },
+                Expanded(child: _buildPlayer(play)),
+                SizedBox(width: 260, child: _buildEpisodePanel(play)),
+              ],
+            );
+          }
+          final landscape = constraints.maxWidth > constraints.maxHeight;
+          if (landscape) {
+            // 手机横屏：播放器占满，选集收进底部弹层
+            return Stack(
+              children: [
+                Positioned.fill(child: _buildPlayer(play)),
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: SafeArea(
+                    top: false,
+                    left: false,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _openEpisodeSheet(play),
+                      icon: const Icon(Icons.playlist_play_rounded, size: 20),
+                      label: Text(
+                        '选集 · ${_episodeDisplayName(play, _roadIndex, _episodeIndex)}',
+                      ),
+                    ),
                   ),
                 ),
-                if (_resolving)
-                  Positioned.fill(
-                    child: Container(
-                      color: Colors.black54,
-                      alignment: Alignment.center,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(),
-                          addVerticalSpace(12),
-                          Text(
-                            '正在解析视频源…',
-                            style: body2Regular.copyWith(color: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (_playError != null && !_resolving)
-                  Positioned.fill(
-                    child: Container(
-                      color: Colors.black87,
-                      alignment: Alignment.center,
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _playError!,
-                              textAlign: TextAlign.center,
-                              style: body2Regular.copyWith(color: Colors.white),
-                            ),
-                            addVerticalSpace(16),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // 重试
-                                ElevatedButton(
-                                  onPressed: _playEpisode,
-                                  child: const Text('重试'),
-                                ),
-                                addHorizontalSpace(12),
-                                // 换线路
-                                OutlinedButton(
-                                  onPressed: () {
-                                    // 换下一条线路的第一集
-                                    if (play.roads.length <= 1) return;
-                                    final next =
-                                        (_roadIndex + 1) % play.roads.length;
-                                    _changeEpisode(next, 0);
-                                  },
-                                  child: const Text('换线路'),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
               ],
-            ),
-          ),
-          // 右：线路 + 分集
-          SizedBox(width: 240, child: _buildEpisodePanel(play)),
-        ],
+            );
+          }
+          // 手机竖屏：上方 16:9 播放器 + 下方分集面板
+          final playerHeight = (constraints.maxWidth * 9 / 16).clamp(
+            180.0,
+            constraints.maxHeight * 0.55,
+          );
+          return Column(
+            children: [
+              SizedBox(
+                height: playerHeight,
+                width: double.infinity,
+                child: _buildPlayer(play),
+              ),
+              Expanded(child: _buildEpisodePanel(play)),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildEpisodePanel(PlayContext play) {
-    final tone = ArchiveTone.of(context);
-    return Container(
-      color: tone.surface,
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('线路', style: body2Bold.copyWith(color: tone.ink)),
-          addVerticalSpace(8),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (var i = 0; i < play.roads.length; i++)
-                ChoiceChip(
-                  label: Text(play.roads[i].name),
-                  selected: i == _roadIndex,
-                  onSelected: (_) => _changeEpisode(i, 0),
-                ),
-            ],
+  Widget _buildPlayer(PlayContext play) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          // 视频渲染区:Video widget + VideoController
+          child: Video(
+            controller: controller,
+            fit: BoxFit.contain,
+            controls: (VideoState state) {
+              return MaterialVideoControls(state);
+            },
           ),
-          addVerticalSpace(12),
-          Text('分集', style: body2Bold.copyWith(color: tone.ink)),
-          addVerticalSpace(8),
-          Expanded(
-            child: GridView.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-                childAspectRatio: 1.6,
-              ),
-              itemCount: play.roads[_roadIndex].data.length,
-              itemBuilder: (context, i) {
-                final selected = i == _episodeIndex;
-                return InkWell(
-                  borderRadius: BorderRadius.circular(6),
-                  onTap: () => _changeEpisode(_roadIndex, i),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: selected ? tone.ink : tone.raised,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      _episodeDisplayName(play, _roadIndex, i),
-                      style: body3Regular.copyWith(
-                        color: selected ? tone.milk : tone.ink,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
+        ),
+        if (_resolving)
+          Positioned.fill(
+            child: Container(
+              color: Colors.black54,
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  addVerticalSpace(12),
+                  Text(
+                    '正在解析视频源…',
+                    style: body2Regular.copyWith(color: Colors.white),
                   ),
-                );
-              },
+                ],
+              ),
             ),
           ),
-        ],
+        if (_playError != null && !_resolving)
+          Positioned.fill(
+            child: Container(
+              color: Colors.black87,
+              alignment: Alignment.center,
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _playError!,
+                      textAlign: TextAlign.center,
+                      style: body2Regular.copyWith(color: Colors.white),
+                    ),
+                    addVerticalSpace(16),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        // 重试
+                        ElevatedButton(
+                          onPressed: _playEpisode,
+                          child: const Text('重试'),
+                        ),
+                        // 换线路
+                        OutlinedButton(
+                          onPressed: () {
+                            // 换下一条线路的第一集
+                            if (play.roads.length <= 1) return;
+                            final next = (_roadIndex + 1) % play.roads.length;
+                            _changeEpisode(next, 0);
+                          },
+                          child: const Text('换线路'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 手机横屏下的选集弹层
+  Future<void> _openEpisodeSheet(PlayContext play) async {
+    final tone = ArchiveTone.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: tone.surface,
+      builder: (sheetContext) {
+        final height = MediaQuery.sizeOf(sheetContext).height * 0.72;
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return SafeArea(
+              top: false,
+              child: SizedBox(
+                height: height,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '线路与分集',
+                              style: ArchiveType.section.copyWith(
+                                color: tone.ink,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: '关闭',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () =>
+                                Navigator.of(sheetContext).maybePop(),
+                          ),
+                        ],
+                      ),
+                      Expanded(
+                        child: _buildEpisodePanel(
+                          play,
+                          onChanged: () => setSheetState(() {}),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildEpisodePanel(PlayContext play, {VoidCallback? onChanged}) {
+    final tone = ArchiveTone.of(context);
+    return SafeArea(
+      top: false,
+      child: Container(
+        color: tone.surface,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('线路', style: body2Bold.copyWith(color: tone.ink)),
+            addVerticalSpace(8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (var i = 0; i < play.roads.length; i++)
+                  ChoiceChip(
+                    label: Text(play.roads[i].name),
+                    selected: i == _roadIndex,
+                    onSelected: (_) {
+                      _changeEpisode(i, 0);
+                      onChanged?.call();
+                    },
+                  ),
+              ],
+            ),
+            addVerticalSpace(12),
+            Text('分集', style: body2Bold.copyWith(color: tone.ink)),
+            addVerticalSpace(8),
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 120,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  childAspectRatio: 1.6,
+                ),
+                itemCount: play.roads[_roadIndex].data.length,
+                itemBuilder: (context, i) {
+                  final selected = i == _episodeIndex;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () {
+                      _changeEpisode(_roadIndex, i);
+                      onChanged?.call();
+                    },
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        color: selected ? tone.ink : tone.raised,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        _episodeDisplayName(play, _roadIndex, i),
+                        style: body3Regular.copyWith(
+                          color: selected ? tone.milk : tone.ink,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

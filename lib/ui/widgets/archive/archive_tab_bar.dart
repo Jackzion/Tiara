@@ -25,17 +25,21 @@ class ArchiveTabBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            for (var i = 0; i < tabs.length; i++) ...[
-              if (i > 0) const SizedBox(width: 26),
-              _Tab(
-                label: tabs[i],
-                selected: i == selectedIndex,
-                onTap: () => onChanged(i),
-              ),
+        // 窄屏 / 大字号时页签放不下可横向滚动，不溢出
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < tabs.length; i++) ...[
+                if (i > 0) const SizedBox(width: 26),
+                _Tab(
+                  label: tabs[i],
+                  selected: i == selectedIndex,
+                  onTap: () => onChanged(i),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
         const ArchiveDivider(),
       ],

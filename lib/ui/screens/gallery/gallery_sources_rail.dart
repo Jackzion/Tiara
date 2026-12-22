@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 图库左栏：搜索 + 按磁盘路径分组的两级树（TIARA / COMIC|NOVEL → 作品 → 话）。
 class GallerySourcesRail extends StatelessWidget {
@@ -97,25 +98,28 @@ class GallerySourcesRail extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: ArchiveType.code.copyWith(color: tone.ink),
         ),
-        const SizedBox(height: 10),
-        InkWell(
-          onTap: onOpenRoot,
-          hoverColor: tone.raisedHigh,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Text(
-                  '打开图库目录',
-                  style: ArchiveType.meta.copyWith(
-                    fontSize: 12.5,
-                    color: tone.ink,
+        // 桌面端才能用资源管理器打开目录；移动端只展示路径
+        if (isDesktop()) ...[
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: onOpenRoot,
+            hoverColor: tone.raisedHigh,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Text(
+                    '打开图库目录',
+                    style: ArchiveType.meta.copyWith(
+                      fontSize: 12.5,
+                      color: tone.ink,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

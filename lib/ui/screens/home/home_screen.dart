@@ -119,7 +119,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       padding: contentPadding,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 860;
+          final wide =
+              constraints.maxWidth >= 860 && constraints.maxHeight >= 420;
           if (!wide) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

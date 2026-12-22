@@ -92,6 +92,8 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
     final details = widget.details;
     final resume = widget.resume;
     final synopsisLines = _splitSynopsis(details.synopsis ?? '');
+    // 手机窄屏：章节区两个按钮的间距收窄，避免把标题挤没 / 溢出
+    final compact = MediaQuery.sizeOf(context).width < 520;
 
     Widget synopsisBody() => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,7 +132,7 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
                 height: 40,
                 onPressed: widget.onWatchTap,
               ),
-              const SizedBox(width: 64),
+              SizedBox(width: compact ? 8 : 64),
               ArchivePillButton(
                 label: _hasResume
                     ? (details.isBook ? '继续阅读' : '继续观看')
@@ -167,33 +169,36 @@ class _AnimeOverviewState extends ConsumerState<AnimeOverview> {
           ),
         ],
         const SizedBox(height: 14),
-        if (resume != null && resume.isComic) ...[
-          ArchiveSynopsisBlock(
-            code: 'CATALOG',
-            title: '漫画章节',
-            collapsedHeight: 200,
-            child: _buildComicChapterList(resume),
-          ),
-        ],
-        if (resume != null && resume.isNovel)
-          ArchiveSynopsisBlock(
-            code: 'CATALOG',
-            title: '小说章节',
-            collapsedHeight: 200,
-            child: _buildNovelChapterList(resume),
-          ),
-        if (resume != null && resume.isAnime && (details.episodes ?? 0) > 0)
-          ArchiveSynopsisBlock(
-            code: 'CATALOG',
-            title: 'TV 话数',
-            collapsedHeight: 200,
-            child: ArchiveContentPager(
-              items: List.generate(details.episodes!, (i) => '${i + 1}'),
-              selectedIndex: resume.lastEpisode,
-              onTap: widget.onEpisodeTap,
-              width: 16,
+        // 漫画 / 小说目录依赖图源上下文（sourceKey + remoteId），缺失时不渲染；
+        if (resume != null && resume.sourceKey != null && resume.remoteId != null) ...[
+          if (resume.isComic) ...[
+            ArchiveSynopsisBlock(
+              code: 'CATALOG',
+              title: '漫画章节',
+              collapsedHeight: 200,
+              child: _buildComicChapterList(resume),
             ),
-          ),
+          ],
+          if (resume.isNovel)
+            ArchiveSynopsisBlock(
+              code: 'CATALOG',
+              title: '小说章节',
+              collapsedHeight: 200,
+              child: _buildNovelChapterList(resume),
+            ),
+          if (resume.isAnime && (details.episodes ?? 0) > 0)
+            ArchiveSynopsisBlock(
+              code: 'CATALOG',
+              title: 'TV 话数',
+              collapsedHeight: 200,
+              child: ArchiveContentPager(
+                items: List.generate(details.episodes!, (i) => '${i + 1}'),
+                selectedIndex: resume.lastEpisode,
+                onTap: widget.onEpisodeTap,
+                width: 16,
+              ),
+            ),
+        ],
       ],
     );
   }
