@@ -5,6 +5,7 @@ import 'package:movies/state/main_nav_index.dart';
 import 'package:movies/state/search_state.dart';
 import 'package:movies/ui/search/global_search_controller.dart';
 import 'package:movies/ui/search/global_search_overlay.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 全局搜索的键盘路由与 Overlay 挂载点（应放在 App 根，如 MaterialApp.builder）。
 ///
@@ -18,16 +19,37 @@ class GlobalSearchScope extends StatefulWidget {
   /// 原 App 内容（路由子树）
   final Widget child;
 
+  /// 供业务页（如图库的搜索按钮）以编程方式唤起全局搜索。
+  static void open(BuildContext context) {
+    context
+        .findAncestorStateOfType<_GlobalSearchScopeState>()
+        ?._controller
+        .open();
+  }
+
+  /// 以编程方式关闭全局搜索（移动端会同时收起软键盘）。
+  static void close(BuildContext context) {
+    context
+        .findAncestorStateOfType<_GlobalSearchScopeState>()
+        ?._controller
+        .close();
+  }
+
   @override
   State<GlobalSearchScope> createState() => _GlobalSearchScopeState();
 }
 
 class _GlobalSearchScopeState extends State<GlobalSearchScope> {
-  final GlobalSearchController _controller = GlobalSearchController();
+  // 桌面端保持聚焦（中文 IME 依赖），移动端关闭后失焦收起软键盘
+  final GlobalSearchController _controller = GlobalSearchController(
+    keepFocusOnClose: isDesktop(),
+  );
 
   /// 根键盘 Scope：KeyEvent 从 primaryFocus 向上冒泡时经过这里。
   /// **不要** autofocus —— 会把焦点从大输入框抢走，中文 IME 就哑了。
-  final FocusScopeNode _rootFocusNode = FocusScopeNode(debugLabel: 'GlobalSearchRoot');
+  final FocusScopeNode _rootFocusNode = FocusScopeNode(
+    debugLabel: 'GlobalSearchRoot',
+  );
 
   /// 同一次物理按键可能先后进入 HardwareKeyboard 与 Focus 两条路径。
   KeyEvent? _lastConsumedKey;
@@ -37,10 +59,13 @@ class _GlobalSearchScopeState extends State<GlobalSearchScope> {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     FocusManager.instance.addListener(_onFocusChanged);
-    // 首帧后把焦点钉在搜索框上，IME 才有 client
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _controller.ensureFieldFocused();
-    });
+    // 首帧后把焦点钉在搜索框上，IME 才有 client（仅桌面端；
+    // 移动端常驻聚焦会一启动就弹出软键盘）
+    if (isDesktop()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.ensureFieldFocused();
+      });
+    }
   }
 
   @override
@@ -57,6 +82,8 @@ class _GlobalSearchScopeState extends State<GlobalSearchScope> {
   /// 仅在**没有业务输入**时抢：否则 Tab 在业务输入框之间跳会被打断。
   void _onFocusChanged() {
     if (!mounted) return;
+    // 只有桌面端需要常驻聚焦（中文 IME 的 TextInput 客户端）
+    if (!isDesktop()) return;
     if (_controller.isOpen || _controller.isComposing) return;
     if (_isBusinessTyping) return;
     if (_controller.fieldFocusNode.hasFocus) return;
@@ -107,7 +134,8 @@ class _GlobalSearchScopeState extends State<GlobalSearchScope> {
     if (event is! KeyDownEvent) return false;
 
     // Ctrl/Cmd+K：强制唤起
-    final isCtrl = HardwareKeyboard.instance.isControlPressed ||
+    final isCtrl =
+        HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
     if (isCtrl && event.logicalKey == LogicalKeyboardKey.keyK) {
       _controller.open();
@@ -176,7 +204,9 @@ class _GlobalSearchScopeState extends State<GlobalSearchScope> {
 
   @override
   Widget build(BuildContext context) {
-    return FocusScope(
+    final hasBackDispatcher =
+        Router.maybeOf(context)?.backButtonDispatcher != null;
+    final scope = FocusScope(
       node: _rootFocusNode,
       // 故意不 autofocus：焦点必须留给大搜索框，中文 IME 才能投递拼音
       onKeyEvent: _onKey,
@@ -195,6 +225,16 @@ class _GlobalSearchScopeState extends State<GlobalSearchScope> {
           ),
         ],
       ),
+    );
+    if (!hasBackDispatcher) return scope;
+    // Android 返回键 / 手势：搜索层打开时先收起搜索层，关闭时交回路由
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        if (!_controller.isOpen) return false;
+        _controller.close();
+        return true;
+      },
+      child: scope,
     );
   }
 }
