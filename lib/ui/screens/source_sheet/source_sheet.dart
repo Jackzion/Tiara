@@ -95,39 +95,42 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
             color: tone.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 顶部把手 + 标题 + 关键词
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: tone.raised,
-                          borderRadius: BorderRadius.circular(2),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 顶部把手 + 标题 + 关键词
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: tone.raised,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                    ),
-                    addVerticalSpace(12),
-                    Text('选择视频源', style: heading1.copyWith(color: tone.ink)),
-                    addVerticalSpace(4),
-                    Text(
-                      '关键词：${widget.keyword}'
-                      '${widget.preferredEpisode != null ? '  ·  目标第 ${widget.preferredEpisode} 集' : ''}',
-                      style: body3Regular.copyWith(color: tone.muted),
-                    ),
-                  ],
+                      addVerticalSpace(12),
+                      Text('选择视频源', style: heading1.copyWith(color: tone.ink)),
+                      addVerticalSpace(4),
+                      Text(
+                        '关键词：${widget.keyword}'
+                        '${widget.preferredEpisode != null ? '  ·  目标第 ${widget.preferredEpisode} 集' : ''}',
+                        style: body3Regular.copyWith(color: tone.muted),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Divider(height: 1),
-              Expanded(child: _buildBody(scrollController)),
-            ],
+                const Divider(height: 1),
+                Expanded(child: _buildBody(scrollController)),
+              ],
+            ),
           ),
         );
       },
@@ -201,10 +204,7 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
           children: [
             CircularProgressIndicator(),
             SizedBox(width: 16),
-            Text(
-              '正在获取播放列表…',
-              style: body2Regular.copyWith(color: tone.ink),
-            ),
+            Text('正在获取播放列表…', style: body2Regular.copyWith(color: tone.ink)),
           ],
         ),
       ),
@@ -302,48 +302,48 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
           addVerticalSpace(6),
           switch (row.status) {
             SourceSearchStatus.pending => const Padding(
-                padding: EdgeInsets.only(left: 4, bottom: 8),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
+              padding: EdgeInsets.only(left: 4, bottom: 8),
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
             SourceSearchStatus.empty => Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 8),
-                child: Text(
-                  '无结果',
-                  style: body3Regular.copyWith(color: tone.muted),
-                ),
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                '无结果',
+                style: body3Regular.copyWith(color: tone.muted),
               ),
+            ),
             SourceSearchStatus.error => Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 8),
-                child: Text(
-                  '错误：${row.errorMessage ?? '未知'}',
-                  style: body3Regular.copyWith(color: tone.error),
-                ),
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                '错误：${row.errorMessage ?? '未知'}',
+                style: body3Regular.copyWith(color: tone.error),
               ),
+            ),
             SourceSearchStatus.success => Column(
-                children: [
-                  // 对 search_row 的每个 searchItem 显示  ListTile 组件
-                  // 最多显示 30 条
-                  for (final item in row.items.take(30))
-                    ListTile(
-                      dense: true,
-                      visualDensity: VisualDensity.compact,
-                      title: Text(
-                        item.name,
-                        style: body2Regular.copyWith(color: tone.ink),
-                      ),
-                      trailing: Icon(Icons.play_arrow, color: tone.muted),
-                      onTap: () => _onTapItem(row, item),
+              children: [
+                // 对 search_row 的每个 searchItem 显示  ListTile 组件
+                // 最多显示 30 条
+                for (final item in row.items.take(30))
+                  ListTile(
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    title: Text(
+                      item.name,
+                      style: body2Regular.copyWith(color: tone.ink),
                     ),
-                  if (row.items.length > 30)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16, bottom: 8),
-                      child: Text(
-                        '仅显示前 30 条，共 ${row.items.length} 条',
-                        style: body3Regular.copyWith(color: tone.muted),
-                      ),
+                    trailing: Icon(Icons.play_arrow, color: tone.muted),
+                    onTap: () => _onTapItem(row, item),
+                  ),
+                if (row.items.length > 30)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, bottom: 8),
+                    child: Text(
+                      '仅显示前 30 条，共 ${row.items.length} 条',
+                      style: body3Regular.copyWith(color: tone.muted),
                     ),
-                ],
-              ),
+                  ),
+              ],
+            ),
           },
         ],
       ),

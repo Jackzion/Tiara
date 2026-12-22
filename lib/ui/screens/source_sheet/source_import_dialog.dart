@@ -19,49 +19,57 @@ class _SourceImportDialogState extends ConsumerState<SourceImportDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final contentWidth = (size.width - 96).clamp(240.0, 480.0);
     return AlertDialog(
-      backgroundColor: searchBarBackground,
-      title: Text('Import Source Rules', style: heading1),
+      backgroundColor: tone.surface,
+      title: Text(
+        'Import Source Rules',
+        style: heading1.copyWith(color: tone.ink),
+      ),
       content: SizedBox(
-        width: 480,
-        child: Column(
-          children: [
-            Text(
-              '支持单条 JSON / JSON 数组 / 多行 / kazumi:// 链接',
-              style: body2Regular.copyWith(color: posterBorder),
-            ),
-            addVerticalSpace(12),
-            TextField(
-              controller: _textController,
-              maxLines: 10,
-              minLines: 1,
-              style: body2Regular,
-              keyboardType: TextInputType.multiline,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: ArchivePalette.raised,
-                hintText: '{ "name": "...", "baseURL": "...", ... }',
-                hintStyle: body3Regular.copyWith(color: posterBorder),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(
-                    ArchiveGeometry.panelRadius,
+        width: contentWidth,
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              Text(
+                '支持单条 JSON / JSON 数组 / 多行 / kazumi:// 链接',
+                style: body2Regular.copyWith(color: tone.muted),
+              ),
+              addVerticalSpace(12),
+              TextField(
+                controller: _textController,
+                maxLines: 8,
+                minLines: 1,
+                style: body2Regular.copyWith(color: tone.ink),
+                keyboardType: TextInputType.multiline,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: tone.raised,
+                  hintText: '{ "name": "...", "baseURL": "...", ... }',
+                  hintStyle: body3Regular.copyWith(color: tone.muted),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(
+                      ArchiveGeometry.panelRadius,
+                    ),
+                    borderSide: BorderSide.none,
                   ),
-                  borderSide: BorderSide.none,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: _importing ? null : () => Navigator.of(context).pop(),
-          child: Text('Cancel', style: body2Regular),
+          child: Text('Cancel', style: body2Regular.copyWith(color: tone.ink)),
         ),
         addHorizontalSpace(4),
         TextButton(
           onPressed: _importing ? null : () => _pasteFromClipboard(),
-          child: Text('Paste', style: body2Regular),
+          child: Text('Paste', style: body2Regular.copyWith(color: tone.ink)),
         ),
         addHorizontalSpace(4),
         TextButton(
@@ -85,8 +93,9 @@ class _SourceImportDialogState extends ConsumerState<SourceImportDialog> {
     if (!mounted) return;
 
     if (text == null || text.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('剪贴板是空的')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('剪贴板是空的')));
       return;
     }
     _textController.text = text;

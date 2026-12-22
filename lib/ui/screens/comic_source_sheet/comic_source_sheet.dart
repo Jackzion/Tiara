@@ -82,21 +82,24 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
             color: tone.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const Divider(height: 1),
-              Expanded(
-                child: sheetAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) =>
-                      Center(child: Text('图源加载失败：$e', style: body2Regular)),
-                  data: (state) => _buildBody(scrollController, state),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(),
+                const Divider(height: 1),
+                Expanded(
+                  child: sheetAsync.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (e, _) =>
+                        Center(child: Text('图源加载失败：$e', style: body2Regular)),
+                    data: (state) => _buildBody(scrollController, state),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -259,20 +262,17 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: state.chapters.isEmpty
-                ? Text(
-                    '暂无章节',
-                    style: body3Regular.copyWith(color: tone.muted),
-                  )
+                ? Text('暂无章节', style: body3Regular.copyWith(color: tone.muted))
                 : Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
                       for (final chapter in state.chapters)
-                      ArchiveNumberPagerButton(
-                        label: chapter.title,
-                        selected: isSelected,
-                        onTap: () => _onTapChapter(match, chapter),
-                      ),
+                        ArchiveNumberPagerButton(
+                          label: chapter.title,
+                          selected: isSelected,
+                          onTap: () => _onTapChapter(match, chapter),
+                        ),
                     ],
                   ),
           ),
@@ -291,10 +291,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
           children: [
             const CircularProgressIndicator(),
             const SizedBox(width: 16),
-            Text(
-              '正在获取章节列表…',
-              style: body2Regular.copyWith(color: tone.ink),
-            ),
+            Text('正在获取章节列表…', style: body2Regular.copyWith(color: tone.ink)),
           ],
         ),
       ),

@@ -119,8 +119,9 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingChapters = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('获取目录失败：$e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('获取目录失败：$e')));
     }
   }
 
@@ -150,13 +151,16 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
             color: tone.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const Divider(height: 1),
-              Expanded(child: _buildBody(scrollController)),
-            ],
+          child: SafeArea(
+            top: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(),
+                const Divider(height: 1),
+                Expanded(child: _buildBody(scrollController)),
+              ],
+            ),
           ),
         );
       },
@@ -200,10 +204,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '搜索失败：$_error',
-              style: body2Regular.copyWith(color: tone.ink),
-            ),
+            Text('搜索失败：$_error', style: body2Regular.copyWith(color: tone.ink)),
             addVerticalSpace(8),
             TextButton(onPressed: _search, child: const Text('重试')),
           ],
@@ -215,10 +216,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
     }
     if (_matches!.isEmpty) {
       return Center(
-        child: Text(
-          '无匹配书籍',
-          style: body2Regular.copyWith(color: tone.muted),
-        ),
+        child: Text('无匹配书籍', style: body2Regular.copyWith(color: tone.muted)),
       );
     }
     return Material(
@@ -276,10 +274,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
                     child: LinearProgressIndicator(minHeight: 2),
                   )
                 : _chapters == null || _chapters!.isEmpty
-                ? Text(
-                    '暂无章节',
-                    style: body3Regular.copyWith(color: tone.muted),
-                  )
+                ? Text('暂无章节', style: body3Regular.copyWith(color: tone.muted))
                 : Wrap(
                     spacing: 6,
                     runSpacing: 6,
