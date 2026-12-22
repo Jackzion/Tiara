@@ -26,19 +26,33 @@ class _GenreSearchRowState extends ConsumerState<GenreSearchRow> {
   }
 
   @override
+  void didUpdateWidget(covariant GenreSearchRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 仅在外部搜索词变化时同步，避免输入过程中（中文 IME 组合态）被 build 重置
+    if (widget.searchText != oldWidget.searchText &&
+        widget.searchText != animeTextController.text) {
+      animeTextController.value = TextEditingValue(
+        text: widget.searchText,
+        selection: TextSelection.collapsed(offset: widget.searchText.length),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // 与外部 searchTextNotifier 保持同步（Dialog / 菜单写入时更新输入框）
-    animeTextController.text = widget.searchText;
     final tone = ArchiveTone.of(context);
     return TextField(
       style: TextStyle(color: tone.ink),
       focusNode: textFocusNode,
+      // 注意：不要设置 autocorrect:false / enableSuggestions:false /
+      // enableIMEPersonalizedLearning:false。它们在 Android 上会带上
+      // NO_SUGGESTIONS / NO_PERSONALIZED_LEARNING 标记，vivo 等系统输入法
+      // 会因此把输入框当成密码/敏感场景，强制切到「安全键盘」并禁用中文输入。
       keyboardType: TextInputType.text,
-      enableSuggestions: false,
+      textInputAction: TextInputAction.search,
       autofocus: false,
       onSubmitted: widget.onSearch,
       controller: animeTextController,
-      autocorrect: false,
       decoration: InputDecoration(
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(

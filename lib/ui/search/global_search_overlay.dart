@@ -179,10 +179,11 @@ class GlobalSearchOverlay extends StatelessWidget {
                                               // 桌面端常驻聚焦供中文 IME 使用；
                                               // 移动端由 open() 时再请求焦点，避免启动弹键盘
                                               autofocus: isDesktop(),
-                                              autocorrect: false,
-                                              enableSuggestions: false,
-                                              enableIMEPersonalizedLearning:
-                                                  false,
+                                              // 不要关闭 suggestions / personalized
+                                              // learning：Android 上会附带
+                                              // NO_SUGGESTIONS 标记，vivo 等系统
+                                              // 输入法会误判为密码框并弹出安全键盘，
+                                              // 导致无法输入中文。
                                               smartDashesType:
                                                   SmartDashesType.disabled,
                                               smartQuotesType:
