@@ -5,6 +5,7 @@ import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/services/image_saver/image_saver.dart';
 import 'package:movies/ui/widgets/reader/save_image_button.dart';
 import 'package:movies/ui/widgets/resilient_network_image.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 阅读器里「可保存的图片」：包一层 hover 行为。
 ///
@@ -122,15 +123,19 @@ class _DownloadableImageState extends State<DownloadableImage> {
             right: 8,
             child: ValueListenableBuilder<bool>(
               valueListenable: _hovered,
-              builder: (context, hovered, _) => IgnorePointer(
-                ignoring: !hovered,
-                child: AnimatedOpacity(
-                  opacity: hovered ? 1 : 0,
-                  duration: const Duration(milliseconds: 150),
-                  curve: Curves.easeOut,
-                  child: SaveImageButton(task: _save),
-                ),
-              ),
+              builder: (context, hovered, _) {
+                // 触屏没有 hover：保存按钮常驻，否则手机端永远点不到
+                final visible = !isDesktop() || hovered;
+                return IgnorePointer(
+                  ignoring: !visible,
+                  child: AnimatedOpacity(
+                    opacity: visible ? 1 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeOut,
+                    child: SaveImageButton(task: _save),
+                  ),
+                );
+              },
             ),
           ),
         ],
