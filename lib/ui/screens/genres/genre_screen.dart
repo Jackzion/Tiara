@@ -64,7 +64,7 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
         );
       });
     }
-    return SafeArea(child: _genreBody(context, pageState));
+    return _genreBody(context, pageState);
   }
 
   /// 等搜索完成（controller 内部更新 state 后 UI 自动重建）
@@ -78,12 +78,16 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
       pageState.currentAnimeList,
       pageState.selectedSort,
     );
+    final media = MediaQuery.of(context);
     return Atmosphere(
       child: Stack(
         children: [
           Positioned.fill(
             child: Padding(
-              padding: archivePagePadding(context),
+              // 分页器直接贴底：底部只留 12，安全区高度已由 media.padding.bottom 计入
+              padding: archivePagePadding(
+                context,
+              ).copyWith(bottom: media.padding.bottom + 12),
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
@@ -159,6 +163,18 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                             thickness: ArchiveGeometry.dividerWidth,
                             color: tone.hairline,
                           ),
+                          // 分页器固定在页面底部（列表下方、分割线之后）
+                          if (animes.isNotEmpty)
+                            ArchiveFocusPager(
+                              page: pageState.page,
+                              totalPages: (pageState.total / pageState.pageSize)
+                                  .ceil(),
+                              onPageChanged: (int page) {
+                                ref
+                                    .read(genreControllerProvider.notifier)
+                                    .setPage(page);
+                              },
+                            ),
                         ],
                       );
                     },
@@ -460,30 +476,16 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
         ),
       );
     }
-    return Column(
-      children: [
-        Expanded(
-          child: CustomScrollView(
-            slivers: [
-              VerticalAnimeList(
-                animes: animes,
-                onAnimeTap: (animeId, heroTag) {
-                  context.router.push(
-                    AnimeDetailRoute(animeId: animeId, heroTag: heroTag),
-                  );
-                },
-                viewMode: _viewMode,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8), // 可选：增加一点顶部间距
-        ArchiveFocusPager(
-          page: pageState.page,
-          totalPages: (pageState.total / pageState.pageSize).ceil(),
-          onPageChanged: (int page) {
-            ref.read(genreControllerProvider.notifier).setPage(page);
+    return CustomScrollView(
+      slivers: [
+        VerticalAnimeList(
+          animes: animes,
+          onAnimeTap: (animeId, heroTag) {
+            context.router.push(
+              AnimeDetailRoute(animeId: animeId, heroTag: heroTag),
+            );
           },
+          viewMode: _viewMode,
         ),
       ],
     );
