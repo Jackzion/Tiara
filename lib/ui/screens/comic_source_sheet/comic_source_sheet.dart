@@ -31,7 +31,7 @@ class ComicSelection {
 /// 用法对称 showSourceSheet（video）
 Future<ComicSelection?> showComicSourceSheet(
   BuildContext context, {
-  required String keyword,
+  required List<String> keywords,
   required int animeId,
   required String animeTitle,
 }) {
@@ -40,7 +40,7 @@ Future<ComicSelection?> showComicSourceSheet(
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (_) => ComicSourceSheet(
-      keyword: keyword,
+      keywords: keywords,
       animeId: animeId,
       animeTitle: animeTitle,
     ),
@@ -50,13 +50,13 @@ Future<ComicSelection?> showComicSourceSheet(
 class ComicSourceSheet extends ConsumerStatefulWidget {
   const ComicSourceSheet({
     super.key,
-    required this.keyword,
+    required this.keywords,
     required this.animeId,
     required this.animeTitle,
   });
 
   /// 搜索关键词（一般传中文标题，无则日文）
-  final String keyword;
+  final List<String> keywords;
 
   /// Bangumi ID（进 ComicSelection 之外的留参，阅读历史等后续用）
   final int animeId;
@@ -69,7 +69,7 @@ class ComicSourceSheet extends ConsumerStatefulWidget {
 class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
   @override
   Widget build(BuildContext context) {
-    final sheetAsync = ref.watch(comicSourceControllerProvider(widget.keyword));
+    final sheetAsync = ref.watch(comicSourceControllerProvider(widget.keywords));
     final tone = ArchiveTone.of(context);
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
@@ -128,7 +128,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
           Text('选择图源', style: heading1.copyWith(color: tone.ink)),
           addVerticalSpace(4),
           Text(
-            '关键词：${widget.keyword}',
+            '关键词：${widget.keywords.join(' / ')}',
             style: body3Regular.copyWith(color: tone.muted),
           ),
         ],
@@ -298,7 +298,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
     );
     try {
       await ref
-          .read(comicSourceControllerProvider(widget.keyword).notifier)
+          .read(comicSourceControllerProvider(widget.keywords).notifier)
           .select(match);
       if (!mounted) return;
       Navigator.of(context).pop(); // 关 loading

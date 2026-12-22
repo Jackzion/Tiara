@@ -63,11 +63,11 @@ class ComicSheetState {
 @riverpod
 class ComicSourceController extends _$ComicSourceController {
   /// build 的 family 参数（实例方法也要用，存一份）
-  late String _keyword;
+  late List<String> _keywords;
 
   @override
-  Future<ComicSheetState> build(String keyword) async {
-    _keyword = keyword;
+  Future<ComicSheetState> build(List<String> keywords) async {
+    _keywords = keywords;
     final repo = await ref.read(comicRepositoryProvider.future);
     final sources = repo.sources.values.toList();
     // 空列表 = 图源未就绪（规则未装载），UI 显示空态
@@ -90,15 +90,21 @@ class ComicSourceController extends _$ComicSourceController {
   /// 单源搜索；失败只标记该行 error，不拖垮其它行（计划 §3.5）
   Future<ComicSourceRow> _searchOne(ComicSource source) async {
     try {
-      // searchLoad -> ComicItem[]
-      final items = await source.searchLoad(_keyword);
-      final matches =
-          [for (final c in items) ComicMatch(sourceKey: source.key, comic: c)]
+      // 对所有 keywords 并行执行，等待结果并入 matches result
+      final results = await Future.wait(
+        _keywords.map((k) async {
+          final items = await source.searchLoad(k);
+          // searchLoad -> ComicItem[]
+          return [
+              for (final c in items)
+                ComicMatch(sourceKey: source.key, comic: c),
+            ]
             // 精确命中置顶
-            ..sort(
-              (a, b) =>
-                  (b.exact(_keyword) ? 1 : 0) - (a.exact(_keyword) ? 1 : 0),
-            );
+            ..sort((a, b) => (b.exact(k) ? 1 : 0) - (a.exact(k) ? 1 : 0));
+        }),
+      );
+      final matches = results.expand((e) => e).toList();
+
       return ComicSourceRow(
         sourceKey: source.key,
         sourceName: source.name,

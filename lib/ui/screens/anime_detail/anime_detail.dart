@@ -600,7 +600,7 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
     }
     final selection = await showComicSourceSheet(
       context,
-      keyword: keyword,
+      keywords: [keyword, ...?details.aliases],
       animeId: details.bangumiId,
       animeTitle: details.title ?? keyword,
     );
