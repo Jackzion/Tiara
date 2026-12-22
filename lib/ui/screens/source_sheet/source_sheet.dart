@@ -83,6 +83,7 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
       minChildSize: 0.4,
@@ -90,9 +91,9 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
       expand: false,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(
-            color: searchBarBackground,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          decoration: BoxDecoration(
+            color: tone.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,18 +109,18 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
                         width: 36,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: buttonGrey,
+                          color: tone.raised,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                     ),
                     addVerticalSpace(12),
-                    Text('选择视频源', style: heading1),
+                    Text('选择视频源', style: heading1.copyWith(color: tone.ink)),
                     addVerticalSpace(4),
                     Text(
                       '关键词：${widget.keyword}'
                       '${widget.preferredEpisode != null ? '  ·  目标第 ${widget.preferredEpisode} 集' : ''}',
-                      style: body3Regular.copyWith(color: posterBorder),
+                      style: body3Regular.copyWith(color: tone.muted),
                     ),
                   ],
                 ),
@@ -189,18 +190,21 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
   Future<void> _onTapItem(_SourceRow row, SearchItem item) async {
     final messenger = ScaffoldMessenger.of(context);
     final engine = ref.read(ruleEngineProvider);
+    final tone = ArchiveTone.of(context);
 
     // 显示 loading dialog
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
-        backgroundColor: searchBarBackground,
         content: Row(
           children: [
             CircularProgressIndicator(),
             SizedBox(width: 16),
-            Text('正在获取播放列表…', style: body2Regular),
+            Text(
+              '正在获取播放列表…',
+              style: body2Regular.copyWith(color: tone.ink),
+            ),
           ],
         ),
       ),
@@ -240,6 +244,7 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
   }
 
   Widget _buildBody(ScrollController scrollController) {
+    final tone = ArchiveTone.of(context);
     // 加载中
     if (_loadingRules) {
       return const Center(child: CircularProgressIndicator());
@@ -250,7 +255,7 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('还没有导入规则', style: body2Regular),
+            Text('还没有导入规则', style: body2Regular.copyWith(color: tone.ink)),
             addVerticalSpace(12),
             ElevatedButton.icon(
               onPressed: () async {
@@ -279,6 +284,7 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
 
   /// 每个源的搜索结果项
   Widget _buildSourceSection(_SourceRow row) {
+    final tone = ArchiveTone.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(
@@ -286,9 +292,9 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
         children: [
           Row(
             children: [
-              Icon(Icons.public, size: 16, color: posterBorder),
+              Icon(Icons.public, size: 16, color: tone.muted),
               const SizedBox(width: 6),
-              Text(row.rule.name, style: body2Bold),
+              Text(row.rule.name, style: body2Bold.copyWith(color: tone.ink)),
               const SizedBox(width: 8),
               _StatusChip(status: row.status),
             ],
@@ -303,14 +309,14 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
                 padding: const EdgeInsets.only(left: 4, bottom: 8),
                 child: Text(
                   '无结果',
-                  style: body3Regular.copyWith(color: posterBorder),
+                  style: body3Regular.copyWith(color: tone.muted),
                 ),
               ),
             SourceSearchStatus.error => Padding(
                 padding: const EdgeInsets.only(left: 4, bottom: 8),
                 child: Text(
                   '错误：${row.errorMessage ?? '未知'}',
-                  style: body3Regular.copyWith(color: dangerRed),
+                  style: body3Regular.copyWith(color: tone.error),
                 ),
               ),
             SourceSearchStatus.success => Column(
@@ -321,11 +327,11 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
                     ListTile(
                       dense: true,
                       visualDensity: VisualDensity.compact,
-                      title: Text(item.name, style: body2Regular),
-                      trailing: Icon(
-                        Icons.play_arrow,
-                        color: posterBorder,
+                      title: Text(
+                        item.name,
+                        style: body2Regular.copyWith(color: tone.ink),
                       ),
+                      trailing: Icon(Icons.play_arrow, color: tone.muted),
                       onTap: () => _onTapItem(row, item),
                     ),
                   if (row.items.length > 30)
@@ -333,7 +339,7 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
                       padding: const EdgeInsets.only(left: 16, bottom: 8),
                       child: Text(
                         '仅显示前 30 条，共 ${row.items.length} 条',
-                        style: body3Regular.copyWith(color: posterBorder),
+                        style: body3Regular.copyWith(color: tone.muted),
                       ),
                     ),
                 ],
@@ -352,11 +358,12 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     final (label, color) = switch (status) {
-      SourceSearchStatus.pending => ('搜索中', accentAmber),
-      SourceSearchStatus.success => ('可用', successGreen),
-      SourceSearchStatus.empty => ('空', posterBorder),
-      SourceSearchStatus.error => ('失败', dangerRed),
+      SourceSearchStatus.pending => ('搜索中', tone.ink),
+      SourceSearchStatus.success => ('可用', tone.success),
+      SourceSearchStatus.empty => ('空', tone.muted),
+      SourceSearchStatus.error => ('失败', tone.error),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

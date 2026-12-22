@@ -70,3 +70,4 @@ test/
 
 # Figma MCP 导出产物
 .figma/
+.workbuddy-ai/*

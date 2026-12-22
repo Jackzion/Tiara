@@ -70,6 +70,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
   @override
   Widget build(BuildContext context) {
     final sheetAsync = ref.watch(comicSourceControllerProvider(widget.keyword));
+    final tone = ArchiveTone.of(context);
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
       minChildSize: 0.4,
@@ -77,9 +78,9 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
       expand: false,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(
-            color: searchBarBackground,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          decoration: BoxDecoration(
+            color: tone.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,6 +105,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
 
   /// 顶部把手 + 标题 + 关键词（对称视频面板）
   Widget _buildHeader() {
+    final tone = ArchiveTone.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(
@@ -114,17 +116,17 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: buttonGrey,
+                color: tone.raised,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           addVerticalSpace(12),
-          Text('选择图源', style: heading1),
+          Text('选择图源', style: heading1.copyWith(color: tone.ink)),
           addVerticalSpace(4),
           Text(
             '关键词：${widget.keyword}',
-            style: body3Regular.copyWith(color: posterBorder),
+            style: body3Regular.copyWith(color: tone.muted),
           ),
         ],
       ),
@@ -147,7 +149,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
     // 包一层不透明 Material：ListTile 的水波纹要有 Material 承载
     // （modal bottom sheet 透明背景 + 自绘 Container 会触发「ink splashes may be invisible」）
     return Material(
-      color: searchBarBackground,
+      color: ArchiveTone.of(context).surface,
       child: ListView.builder(
         controller: controller,
         itemCount: state.rows.length,
@@ -159,6 +161,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
 
   /// 每个源一节：源名 + 状态 chip + 匹配列表（点开展章节）
   Widget _buildSourceSection(ComicSourceRow row, ComicSheetState state) {
+    final tone = ArchiveTone.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(
@@ -166,9 +169,9 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
         children: [
           Row(
             children: [
-              const Icon(Icons.public, size: 16, color: posterBorder),
+              Icon(Icons.public, size: 16, color: tone.muted),
               const SizedBox(width: 6),
-              Text(row.sourceName, style: body2Bold),
+              Text(row.sourceName, style: body2Bold.copyWith(color: tone.ink)),
               const SizedBox(width: 8),
               _StatusChip(status: row.status),
             ],
@@ -183,7 +186,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
               padding: const EdgeInsets.only(left: 4, bottom: 8),
               child: Text(
                 '无结果',
-                style: body3Regular.copyWith(color: posterBorder),
+                style: body3Regular.copyWith(color: tone.muted),
               ),
             ),
             // 错误态②：规则抛错，只影响本行
@@ -191,7 +194,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
               padding: const EdgeInsets.only(left: 4, bottom: 8),
               child: Text(
                 '错误：${row.errorMessage ?? '未知'}',
-                style: body3Regular.copyWith(color: dangerRed),
+                style: body3Regular.copyWith(color: tone.error),
               ),
             ),
             ComicSourceRowStatus.success => Column(
@@ -203,7 +206,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
                     padding: const EdgeInsets.only(left: 16, bottom: 8),
                     child: Text(
                       '仅显示前 30 条，共 ${row.matches.length} 条',
-                      style: body3Regular.copyWith(color: posterBorder),
+                      style: body3Regular.copyWith(color: tone.muted),
                     ),
                   ),
               ],
@@ -216,6 +219,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
 
   /// 一条匹配；选中时展开章节列表
   Widget _buildMatchTile(ComicMatch match, ComicSheetState state) {
+    final tone = ArchiveTone.of(context);
     final isSelected =
         state.selected != null &&
         state.selected!.sourceKey == match.sourceKey &&
@@ -234,17 +238,20 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
                   height: 48,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) =>
-                      const Icon(Icons.broken_image, color: posterBorder),
+                      Icon(Icons.broken_image, color: tone.muted),
                 )
-              : const Icon(Icons.menu_book, color: posterBorder),
-          title: Text(match.title, style: body2Regular),
+              : Icon(Icons.menu_book, color: tone.muted),
+          title: Text(
+            match.title,
+            style: body2Regular.copyWith(color: tone.ink),
+          ),
           subtitle: match.comic.subtitle == null
               ? null
               : Text(
                   match.comic.subtitle!,
-                  style: body3Regular.copyWith(color: posterBorder),
+                  style: body3Regular.copyWith(color: tone.muted),
                 ),
-          trailing: const Icon(Icons.chevron_right, color: posterBorder),
+          trailing: Icon(Icons.chevron_right, color: tone.muted),
           onTap: () => _onTapMatch(match),
         ),
         // 选中项：展开章节（顺序即阅读顺序）
@@ -254,7 +261,7 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
             child: state.chapters.isEmpty
                 ? Text(
                     '暂无章节',
-                    style: body3Regular.copyWith(color: posterBorder),
+                    style: body3Regular.copyWith(color: tone.muted),
                   )
                 : Wrap(
                     spacing: 6,
@@ -275,16 +282,19 @@ class _ComicSourceSheetState extends ConsumerState<ComicSourceSheet> {
 
   /// 点匹配项 → 拉章节
   Future<void> _onTapMatch(ComicMatch match) async {
+    final tone = ArchiveTone.of(context);
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
-        backgroundColor: searchBarBackground,
         content: Row(
           children: [
             const CircularProgressIndicator(),
             const SizedBox(width: 16),
-            Text('正在获取章节列表…', style: body2Regular),
+            Text(
+              '正在获取章节列表…',
+              style: body2Regular.copyWith(color: tone.ink),
+            ),
           ],
         ),
       ),
@@ -326,8 +336,9 @@ class _EmptyHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     return Center(
-      child: Text(text, style: body2Regular.copyWith(color: posterBorder)),
+      child: Text(text, style: body2Regular.copyWith(color: tone.muted)),
     );
   }
 }
@@ -339,11 +350,12 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     final (label, color) = switch (status) {
-      ComicSourceRowStatus.pending => ('搜索中', accentAmber),
-      ComicSourceRowStatus.success => ('可用', successGreen),
-      ComicSourceRowStatus.empty => ('空', buttonGrey),
-      ComicSourceRowStatus.error => ('失败', dangerRed),
+      ComicSourceRowStatus.pending => ('搜索中', tone.ink),
+      ComicSourceRowStatus.success => ('可用', tone.success),
+      ComicSourceRowStatus.empty => ('空', tone.muted),
+      ComicSourceRowStatus.error => ('失败', tone.error),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

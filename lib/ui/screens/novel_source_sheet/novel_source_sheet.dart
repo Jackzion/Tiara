@@ -138,6 +138,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final tone = ArchiveTone.of(context);
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
       minChildSize: 0.4,
@@ -145,9 +146,9 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
       expand: false,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(
-            color: searchBarBackground,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          decoration: BoxDecoration(
+            color: tone.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,6 +165,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
 
   /// 顶部把手 + 标题 + 关键词
   Widget _buildHeader() {
+    final tone = ArchiveTone.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(
@@ -174,17 +176,17 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: buttonGrey,
+                color: tone.raised,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           addVerticalSpace(12),
-          Text('选择书源', style: heading1),
+          Text('选择书源', style: heading1.copyWith(color: tone.ink)),
           addVerticalSpace(4),
           Text(
             '关键词：${widget.keywords.join(' / ')}',
-            style: body3Regular.copyWith(color: posterBorder),
+            style: body3Regular.copyWith(color: tone.muted),
           ),
         ],
       ),
@@ -192,12 +194,16 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
   }
 
   Widget _buildBody(ScrollController controller) {
+    final tone = ArchiveTone.of(context);
     if (_error != null) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('搜索失败：$_error', style: body2Regular),
+            Text(
+              '搜索失败：$_error',
+              style: body2Regular.copyWith(color: tone.ink),
+            ),
             addVerticalSpace(8),
             TextButton(onPressed: _search, child: const Text('重试')),
           ],
@@ -209,11 +215,14 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
     }
     if (_matches!.isEmpty) {
       return Center(
-        child: Text('无匹配书籍', style: body2Regular.copyWith(color: posterBorder)),
+        child: Text(
+          '无匹配书籍',
+          style: body2Regular.copyWith(color: tone.muted),
+        ),
       );
     }
     return Material(
-      color: searchBarBackground,
+      color: tone.surface,
       child: ListView.builder(
         controller: controller,
         itemCount: _matches!.length,
@@ -224,6 +233,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
 
   /// 一条匹配；选中时展开章节目录
   Widget _buildMatchTile(NovelMatch match) {
+    final tone = ArchiveTone.of(context);
     final isSelected =
         _selected?.sourceKey == match.sourceKey &&
         _selected?.bookId == match.bookId;
@@ -241,17 +251,20 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
                   height: 48,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) =>
-                      const Icon(Icons.broken_image, color: posterBorder),
+                      Icon(Icons.broken_image, color: tone.muted),
                 )
-              : const Icon(Icons.menu_book, color: posterBorder),
-          title: Text(match.title, style: body2Regular),
+              : Icon(Icons.menu_book, color: tone.muted),
+          title: Text(
+            match.title,
+            style: body2Regular.copyWith(color: tone.ink),
+          ),
           subtitle: match.novel.subtitle == null
               ? null
               : Text(
                   match.novel.subtitle!,
-                  style: body3Regular.copyWith(color: posterBorder),
+                  style: body3Regular.copyWith(color: tone.muted),
                 ),
-          trailing: const Icon(Icons.chevron_right, color: posterBorder),
+          trailing: Icon(Icons.chevron_right, color: tone.muted),
           onTap: () => _onTapMatch(match),
         ),
         if (isSelected)
@@ -265,7 +278,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
                 : _chapters == null || _chapters!.isEmpty
                 ? Text(
                     '暂无章节',
-                    style: body3Regular.copyWith(color: posterBorder),
+                    style: body3Regular.copyWith(color: tone.muted),
                   )
                 : Wrap(
                     spacing: 6,
@@ -278,7 +291,7 @@ class _NovelSourceSheetState extends ConsumerState<NovelSourceSheet> {
                                     chapter.volumeTitle!.isEmpty
                                 ? chapter.title
                                 : '${chapter.volumeTitle} · ${chapter.title}',
-                            style: body3Regular,
+                            style: body3Regular.copyWith(color: tone.muted),
                           ),
                           onPressed: () => _onTapChapter(match, chapter),
                         ),
