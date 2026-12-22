@@ -64,7 +64,7 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
         );
       });
     }
-    return SafeArea(child: _genreBody(context, pageState));
+    return _genreBody(context, pageState);
   }
 
   /// 等搜索完成（controller 内部更新 state 后 UI 自动重建）
@@ -78,104 +78,106 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
       pageState.currentAnimeList,
       pageState.selectedSort,
     );
+    final media = MediaQuery.of(context);
     return Atmosphere(
       child: Stack(
         children: [
           Positioned.fill(
             child: Padding(
-              padding: archivePagePadding(context),
+              // 分页器直接贴底：底部只留 12，安全区高度已由 media.padding.bottom 计入
+              padding: archivePagePadding(
+                context,
+              ).copyWith(bottom: media.padding.bottom + 12),
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1180),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      GenreSearchRow(pageState.keyword, (searchString) {
-                        _finishSearch(
-                          ref
-                              .read(genreControllerProvider.notifier)
-                              .searchByKeyword(searchString),
-                        );
-                        FocusScope.of(context).unfocus();
-                      }),
-                      addVerticalSpace(14),
-                      _buildFilterBar(pageState),
-                      addVerticalSpace(16),
-                      // 结果计数 + 发丝线；not ready 时换成不确定进度条（不断滑动）
-                      pageState.isLoading
-                          ? const SizedBox(
-                              height: 2,
-                              child: LinearProgressIndicator(minHeight: 2),
-                            )
-                          : Row(
-                              children: [
-                                ArchiveCode(
-                                  '${animes.length.toString().padLeft(3, '0')} ENTRIES',
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // 窄屏（手机竖屏）：右侧 242 筛选栏会把结果区挤没，
+                      // 改成筛选栏进底部面板，结果区独占整宽。
+                      final wide = constraints.maxWidth >= 760;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          GenreSearchRow(pageState.keyword, (searchString) {
+                            _finishSearch(
+                              ref
+                                  .read(genreControllerProvider.notifier)
+                                  .searchByKeyword(searchString),
+                            );
+                            FocusScope.of(context).unfocus();
+                          }),
+                          addVerticalSpace(14),
+                          _buildFilterBar(pageState, showFilterButton: !wide),
+                          addVerticalSpace(16),
+                          // 结果计数 + 发丝线；not ready 时换成不确定进度条（不断滑动）
+                          pageState.isLoading
+                              ? const SizedBox(
+                                  height: 2,
+                                  child: LinearProgressIndicator(minHeight: 2),
+                                )
+                              : Row(
+                                  children: [
+                                    ArchiveCode(
+                                      '${animes.length.toString().padLeft(3, '0')} ENTRIES',
+                                    ),
+                                    const SizedBox(width: 9),
+                                    Expanded(
+                                      child: Divider(
+                                        height: 1,
+                                        thickness: ArchiveGeometry.dividerWidth,
+                                        color: tone.hairline,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    SizedBox(
+                                      width: 3,
+                                      height: 3,
+                                      child: ColoredBox(color: tone.ink),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 9),
-                                Expanded(
-                                  child: Divider(
-                                    height: 1,
-                                    thickness: ArchiveGeometry.dividerWidth,
-                                    color: tone.hairline,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                SizedBox(
-                                  width: 3,
-                                  height: 3,
-                                  child: ColoredBox(color: tone.ink),
-                                ),
-                              ],
+                          addVerticalSpace(12),
+                          Expanded(
+                            child: wide
+                                ? Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: _buildResults(pageState, animes),
+                                      ),
+                                      addHorizontalSpace(20),
+                                      SizedBox(
+                                        width: 242,
+                                        child: _buildGenreSection(pageState),
+                                      ),
+                                    ],
+                                  )
+                                : _buildResults(pageState, animes),
+                          ),
+                          const SizedBox(height: 8),
+                          Divider(
+                            height: 1,
+                            thickness: ArchiveGeometry.dividerWidth,
+                            color: tone.hairline,
+                          ),
+                          // 分页器固定在页面底部（列表下方、分割线之后）
+                          if (animes.isNotEmpty)
+                            ArchiveFocusPager(
+                              page: pageState.page,
+                              totalPages: (pageState.total / pageState.pageSize)
+                                  .ceil(),
+                              onPageChanged: (int page) {
+                                ref
+                                    .read(genreControllerProvider.notifier)
+                                    .setPage(page);
+                              },
                             ),
-                      addVerticalSpace(12),
-                      Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: _buildResults(pageState, animes)),
-                            addHorizontalSpace(20),
-                            SizedBox(
-                              width: 242,
-                              child: GenreSection(
-                                genreStates: pageState.genreStates,
-                                externalTags: pageState.externalTags,
-                                typeFilter: pageState.typeFilter,
-                                onTypeSelected: (filter) {
-                                  _finishSearch(
-                                    ref
-                                        .read(genreControllerProvider.notifier)
-                                        .setTypeFilter(filter),
-                                  );
-                                },
-                                onGenresSelected: (fullList) {
-                                  // 保持全量列表，只同步选中状态（内部会持久化并重搜）
-                                  _finishSearch(
-                                    ref
-                                        .read(genreControllerProvider.notifier)
-                                        .updateSelections(fullList),
-                                  );
-                                },
-                                onRemoveExternalTag: (tag) {
-                                  _finishSearch(
-                                    ref
-                                        .read(genreControllerProvider.notifier)
-                                        .removeExternalTag(tag),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Divider(
-                        height: 1,
-                        thickness: ArchiveGeometry.dividerWidth,
-                        color: tone.hairline,
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -197,21 +199,135 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
     );
   }
 
-  /// 顶部筛选栏：左侧排序 pill，右侧视图切换
-  Widget _buildFilterBar(GenrePageState pageState) {
+  /// 筛选面板（宽屏在右侧，窄屏在底部面板里复用）
+  Widget _buildGenreSection(GenrePageState pageState) {
+    return GenreSection(
+      genreStates: pageState.genreStates,
+      externalTags: pageState.externalTags,
+      typeFilter: pageState.typeFilter,
+      onTypeSelected: (filter) {
+        _finishSearch(
+          ref.read(genreControllerProvider.notifier).setTypeFilter(filter),
+        );
+      },
+      onGenresSelected: (fullList) {
+        // 保持全量列表，只同步选中状态（内部会持久化并重搜）
+        _finishSearch(
+          ref.read(genreControllerProvider.notifier).updateSelections(fullList),
+        );
+      },
+      onRemoveExternalTag: (tag) {
+        _finishSearch(
+          ref.read(genreControllerProvider.notifier).removeExternalTag(tag),
+        );
+      },
+    );
+  }
+
+  /// 窄屏：筛选面板放进底部弹层，控制器变化时通过 Consumer 自动重建
+  Future<void> _openFilterSheet() async {
+    final tone = ArchiveTone.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: tone.surface,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.78,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final pageState = ref.watch(genreControllerProvider).value;
+                    if (pageState == null) {
+                      return const SizedBox.shrink();
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '筛选',
+                                style: ArchiveType.section.copyWith(
+                                  color: tone.ink,
+                                ),
+                              ),
+                            ),
+                            ArchiveIconButton(
+                              icon: Icons.close_rounded,
+                              label: '关闭',
+                              size: 36,
+                              iconSize: 18,
+                              onPressed: () => Navigator.of(sheetContext).pop(),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Flexible(child: _buildGenreSection(pageState)),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// 顶部筛选栏：左侧排序 pill（可横向滚动），右侧筛选入口 + 视图切换
+  Widget _buildFilterBar(
+    GenrePageState pageState, {
+    required bool showFilterButton,
+  }) {
     return Row(
       children: [
-        Text('按', style: roboto.copyWith(fontSize: 13, color: textMuted)),
-        addHorizontalSpace(8),
-        for (final sort in Sorting.values) ...[
-          _sortPill(
-            label: _sortLabel(sort),
-            active: pageState.selectedSort == sort,
-            onTap: () =>
-                ref.read(genreControllerProvider.notifier).setSort(sort),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                Text(
+                  '按',
+                  style: roboto.copyWith(fontSize: 13, color: textMuted),
+                ),
+                addHorizontalSpace(8),
+                for (final sort in Sorting.values) ...[
+                  _sortPill(
+                    label: _sortLabel(sort),
+                    active: pageState.selectedSort == sort,
+                    onTap: () => ref
+                        .read(genreControllerProvider.notifier)
+                        .setSort(sort),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (showFilterButton) ...[
+          const SizedBox(width: 6),
+          ArchiveIconButton(
+            icon: Icons.tune_rounded,
+            label: '筛选',
+            size: 32,
+            iconSize: 16,
+            onPressed: _openFilterSheet,
           ),
         ],
-        const Spacer(),
+        const SizedBox(width: 6),
         for (final mode in const [
           AnimeViewMode.list,
           AnimeViewMode.detail,
@@ -360,30 +476,16 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
         ),
       );
     }
-    return Column(
-      children: [
-        Expanded(
-          child: CustomScrollView(
-            slivers: [
-              VerticalAnimeList(
-                animes: animes,
-                onAnimeTap: (animeId, heroTag) {
-                  context.router.push(
-                    AnimeDetailRoute(animeId: animeId, heroTag: heroTag),
-                  );
-                },
-                viewMode: _viewMode,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8), // 可选：增加一点顶部间距
-        ArchiveFocusPager(
-          page: pageState.page,
-          totalPages: (pageState.total / pageState.pageSize).ceil(),
-          onPageChanged: (int page) {
-            ref.read(genreControllerProvider.notifier).setPage(page);
+    return CustomScrollView(
+      slivers: [
+        VerticalAnimeList(
+          animes: animes,
+          onAnimeTap: (animeId, heroTag) {
+            context.router.push(
+              AnimeDetailRoute(animeId: animeId, heroTag: heroTag),
+            );
           },
+          viewMode: _viewMode,
         ),
       ],
     );

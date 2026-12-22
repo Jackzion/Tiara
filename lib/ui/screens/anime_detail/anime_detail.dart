@@ -279,11 +279,23 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
     );
   }
 
-  /// 左海报+元信息 / 右简介等档案段落；780 以下纵向堆叠
+  /// 左海报+元信息 / 右简介等档案段落；实际可用宽度不足 780 或高度过矮时纵向堆叠
   Widget _buildPosterAndOverview(AnimeDetails details) {
-    final width = MediaQuery.of(context).size.width;
-    final isWide = width >= 780;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 用实际内容宽度而不是屏幕宽度：手机横屏屏幕够宽但扣掉内边距后并不够两栏
+        final isWide =
+            constraints.maxWidth >= 780 &&
+            MediaQuery.sizeOf(context).height >= 480;
+        return _buildPosterAndOverviewBody(details, isWide: isWide);
+      },
+    );
+  }
 
+  Widget _buildPosterAndOverviewBody(
+    AnimeDetails details, {
+    required bool isWide,
+  }) {
     // 本地书库里是否有「上次看到哪」；没有就一切照旧
     final resume = ref.watch(animeResumeProvider(widget.animeId)).value;
 

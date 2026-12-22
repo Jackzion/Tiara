@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/ui/screens/gallery/gallery_utils.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 打开图库大图预览（全屏，翻页 + 缩放 + 键盘）。
 ///
@@ -183,39 +184,62 @@ class _GalleryPreviewState extends State<GalleryPreview> {
             right: 0,
             child: _ChromeBar(
               top: false,
-              child: Row(
-                children: [
-                  Text(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // 窄屏（手机竖屏）：去掉体积/时间与次要文案，只保留
+                  // 标题 + 适配 + 删除，避免一行塞不下。
+                  final compact = constraints.maxWidth < 520;
+                  final title = Text(
                     '${row.workTitle} · ${row.chapterLabel}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: ArchiveType.code.copyWith(color: Colors.white70),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '${formatBytes(row.bytes)} · ${formatStamp(row.savedAt)}',
-                    style: ArchiveType.code.copyWith(color: Colors.white38),
-                  ),
-                  const Spacer(),
-                  _ChromeButton(
+                  );
+                  final fitButton = _ChromeButton(
                     icon: _fitWidth ? Icons.fit_screen : Icons.width_full,
                     label: _fitWidth ? '整页' : '宽适应',
                     onTap: () => setState(() => _fitWidth = !_fitWidth),
-                  ),
-                  const SizedBox(width: 8),
-                  _ChromeButton(
-                    icon: Icons.folder_open_rounded,
-                    label: '显示位置',
-                    onTap: () => revealImageDirectory(row),
-                  ),
-                  const SizedBox(width: 8),
-                  _ChromeButton(
+                  );
+                  final deleteButton = _ChromeButton(
                     icon: Icons.delete_outline_rounded,
                     label: '删除',
                     onTap: _delete,
                     danger: true,
-                  ),
-                ],
+                  );
+                  if (compact) {
+                    return Row(
+                      children: [
+                        Expanded(child: title),
+                        const SizedBox(width: 8),
+                        fitButton,
+                        const SizedBox(width: 4),
+                        deleteButton,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Flexible(child: title),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${formatBytes(row.bytes)} · ${formatStamp(row.savedAt)}',
+                        style: ArchiveType.code.copyWith(color: Colors.white38),
+                      ),
+                      const Spacer(),
+                      fitButton,
+                      if (isDesktop()) ...[
+                        const SizedBox(width: 8),
+                        _ChromeButton(
+                          icon: Icons.folder_open_rounded,
+                          label: '显示位置',
+                          onTap: () => revealImageDirectory(row),
+                        ),
+                      ],
+                      const SizedBox(width: 8),
+                      deleteButton,
+                    ],
+                  );
+                },
               ),
             ),
           ),

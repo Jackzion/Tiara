@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:collection';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
 import 'package:movies/services/video_source/video_source.dart';
 import 'package:webview_windows/webview_windows.dart';
 
@@ -9,12 +12,22 @@ import 'package:webview_windows/webview_windows.dart';
 /// 职责：输入「分集页 URL」→ 输出「m3u8/mp4 直链」。
 ///
 /// 并发模型（对齐 Kazumi，故意做简）：
-/// - 应用内只保留 **一个** HeadlessWebview 实例；
+/// - 应用内只保留 **一个** 无头 WebView 实例；
 /// - 同一时刻只为 **一次** resolve 服务：新的 parseVideoSource 会取消上一次；
 /// - 任务按调用顺序串行执行（新任务排队等旧任务让出 WebView）。
+///
+/// 平台实现：
+/// - Windows：`webview_windows` 的无头 WebView2（原生媒体事件）
+/// - Android：`flutter_inappwebview` 的 HeadlessInAppWebView（请求拦截 + JS 钩子）
 class WebviewVideoSourceService{
-  /// 无头 WebView 本体。null = 还没创建（懒初始化）
+  /// 无头 WebView 本体（Windows）。null = 还没创建（懒初始化）
   HeadlessWebview? _webview;
+  /// 无头 WebView 本体（Android）。null = 还没创建（懒初始化）
+  iaw.HeadlessInAppWebView? _androidWebview;
+
+  /// JS 钩子上报媒体地址用的 handler 名
+  static const _mediaHandlerName = 'tiaraMedia';
+
   /// 本次 loadUrl 产生的流订阅；unload 时全部取消，防止旧监听重复触发
   final List<StreamSubscription> _subscriptions  = [];
   /// 「解析事件」广播喇叭：内部实现往里 add，resolve 侧 .first 等第一个
@@ -83,9 +96,19 @@ class WebviewVideoSourceService{
     } catch (e) {
       debugPrint('[VideoSource] dispose webview error: $e');
     }
+    final awv = _androidWebview;
+    _androidWebview = null;
+    try {
+      await awv?.dispose();
+    } catch (e) {
+      debugPrint('[VideoSource] dispose android webview error: $e');
+    }
   }
 
   Future<VideoSource> _runParse(_ParseRequest request, String pageUrl, Duration timeout) async {
+    if (Platform.isAndroid) {
+      return _runParseAndroid(request, pageUrl, timeout);
+    }
     request.throwIfNotCurrent(_activeRequest);
     
     // 懒初始化
@@ -162,14 +185,210 @@ class WebviewVideoSourceService{
 
   Future<void> _releaseWebview() async {
     final wv = _webview;
-    if (wv == null) return;
+    final awv = _androidWebview;
+    if (wv == null && awv == null) return;
     _webview = null;
+    _androidWebview = null;
     await _unloadPage();
     try {
-      await wv.dispose();
-      debugPrint('[VideoSource] idle release webview');
+      await wv?.dispose();
+      if (wv != null) debugPrint('[VideoSource] idle release webview');
     } catch (e) {
       debugPrint('[VideoSource] idle release error: ');
+    }
+    try {
+      await awv?.dispose();
+      if (awv != null) debugPrint('[VideoSource] idle release android webview');
+    } catch (e) {
+      debugPrint('[VideoSource] idle release android error: $e');
+    }
+  }
+
+  // ── Android：flutter_inappwebview 无头 WebView ─────────────────────────
+
+  /// 注入到页面 document-start 的钩子：拦截 XHR / fetch / video[src] / source[src]，
+  /// 把候选媒体地址回传给 Flutter 侧（HLS 站点常把 m3u8 藏在 XHR/fetch 里）。
+  static const _mediaHookScript = r'''
+(function () {
+  if (window.__tiaraMediaHooked) return;
+  window.__tiaraMediaHooked = true;
+  function report(url) {
+    try {
+      if (!url) return;
+      var text = String(url);
+      if (text.indexOf('.m3u8') === -1 && text.indexOf('.mp4') === -1 &&
+          text.indexOf('.flv') === -1 && text.indexOf('.mkv') === -1) return;
+      window.flutter_inappwebview.callHandler('tiaraMedia', text);
+    } catch (e) {}
+  }
+  try {
+    var _open = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      report(url);
+      return _open.apply(this, arguments);
+    };
+  } catch (e) {}
+  try {
+    var _fetch = window.fetch;
+    if (_fetch) {
+      window.fetch = function (input) {
+        try { report(typeof input === 'string' ? input : (input && input.url)); } catch (e) {}
+        return _fetch.apply(this, arguments);
+      };
+    }
+  } catch (e) {}
+  try {
+    var _setAttribute = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name, value) {
+      if (name === 'src' && this && (this.tagName === 'VIDEO' || this.tagName === 'SOURCE')) {
+        report(value);
+      }
+      return _setAttribute.apply(this, arguments);
+    };
+  } catch (e) {}
+  try {
+    var _play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      try {
+        if (this.currentSrc) report(this.currentSrc);
+        if (this.src) report(this.src);
+        var sources = this.querySelectorAll ? this.querySelectorAll('source') : [];
+        for (var i = 0; i < sources.length; i++) report(sources[i].src);
+      } catch (e) {}
+      return _play.apply(this, arguments);
+    };
+  } catch (e) {}
+})();
+''';
+
+  Future<void> _ensureAndroidWebview() async {
+    if (_androidWebview != null) return;
+    final wv = iaw.HeadlessInAppWebView(
+      initialSettings: iaw.InAppWebViewSettings(
+        javaScriptEnabled: true,
+        mediaPlaybackRequiresUserGesture: false,
+        transparentBackground: true,
+        useShouldInterceptRequest: true,
+        useOnLoadResource: true,
+        supportMultipleWindows: false,
+      ),
+      initialUserScripts: UnmodifiableListView([
+        iaw.UserScript(
+          source: _mediaHookScript,
+          injectionTime: iaw.UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+      ]),
+      onWebViewCreated: (controller) {
+        controller.addJavaScriptHandler(
+          handlerName: _mediaHandlerName,
+          callback: (args) {
+            if (args.isNotEmpty && args.first is String) {
+              _onAndroidMediaCandidate(args.first as String);
+            }
+            return null;
+          },
+        );
+      },
+      shouldInterceptRequest: (controller, request) async {
+        _onAndroidMediaCandidate(request.url.toString());
+        return null;
+      },
+      onLoadResource: (controller, resource) {
+        _onAndroidMediaCandidate(resource.url?.toString() ?? '');
+      },
+      onReceivedError: (controller, request, error) {
+        debugPrint('[VideoSource] android load error: ${request.url} ${error.description}');
+      },
+    );
+    await wv.run();
+    _androidWebview = wv;
+    debugPrint('[VideoSource] Android HeadlessInAppWebView ready');
+  }
+
+  Future<void> _unloadAndroidPage() async {
+    final controller = _androidWebview?.webViewController;
+    if (controller == null) return;
+    try {
+      await controller.stopLoading();
+    } catch (_) {}
+    try {
+      await controller.loadUrl(
+        urlRequest: iaw.URLRequest(url: iaw.WebUri('about:blank')),
+      );
+    } catch (_) {}
+  }
+
+  /// 过滤出真正的媒体直链（m3u8 / mp4 / flv / mkv），命中即通知 resolve 侧。
+  void _onAndroidMediaCandidate(String raw) {
+    final url = raw.trim();
+    if (url.isEmpty) return;
+    final lower = url.toLowerCase();
+    if (lower.startsWith('about:') ||
+        lower.startsWith('data:') ||
+        lower.startsWith('blob:')) {
+      return;
+    }
+    final VideoSourceFormat format;
+    if (lower.contains('.m3u8')) {
+      format = VideoSourceFormat.hls;
+    } else if (lower.contains('.mp4') ||
+        lower.contains('.flv') ||
+        lower.contains('.mkv')) {
+      format = VideoSourceFormat.auto;
+    } else {
+      return;
+    }
+    debugPrint('[VideoSource] android media: $url');
+    _notifyResolved(VideoSource(url, format: format));
+  }
+
+  Future<VideoSource> _runParseAndroid(
+    _ParseRequest request,
+    String pageUrl,
+    Duration timeout,
+  ) async {
+    request.throwIfNotCurrent(_activeRequest);
+    await _ensureAndroidWebview();
+    request.throwIfNotCurrent(_activeRequest);
+    final controller = _androidWebview?.webViewController;
+    if (controller == null) {
+      throw Exception('WebView 初始化失败');
+    }
+
+    // 先挂结果监听，避免 loadUrl 期间命中的媒体地址被丢弃
+    final completer = Completer<VideoSource>();
+    final sub = _resolvedController.stream.listen((source) {
+      if (!completer.isCompleted) completer.complete(source);
+    });
+
+    try {
+      await _unloadAndroidPage();
+      request.throwIfNotCurrent(_activeRequest);
+      await controller.loadUrl(
+        urlRequest: iaw.URLRequest(url: iaw.WebUri(pageUrl)),
+      );
+      request.throwIfNotCurrent(_activeRequest);
+
+      final mediaFuture = completer.future.timeout(
+        timeout,
+        onTimeout: () {
+          request.throwIfNotCurrent(_activeRequest);
+          throw VideoSourceTimeoutException(timeout);
+        },
+      );
+      final cancelFuture = request.cancelled.then<VideoSource>(
+        (_) => throw const VideoSourceCanceledException(),
+      );
+      final source = await Future.any<VideoSource>([mediaFuture, cancelFuture]);
+      request.throwIfNotCurrent(_activeRequest);
+      return source;
+    } finally {
+      await sub.cancel();
+      await _unloadAndroidPage();
+      if (identical(_activeRequest, request)) {
+        _activeRequest = null;
+      }
+      _scheduleIdleRelease();
     }
   }
 

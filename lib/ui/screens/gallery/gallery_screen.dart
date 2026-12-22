@@ -9,12 +9,14 @@ import 'package:movies/ui/screens/gallery/gallery_grid.dart';
 import 'package:movies/ui/screens/gallery/gallery_preview.dart';
 import 'package:movies/ui/screens/gallery/gallery_sources_rail.dart';
 import 'package:movies/ui/screens/gallery/gallery_utils.dart';
+import 'package:movies/ui/search/global_search_scope.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_focus_pager.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 import 'package:movies/ui/widgets/toast/toast_controller.dart';
 import 'package:movies/ui/widgets/toast/toast_scope.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 图库页（第 4 个导航 tab）
 ///
@@ -47,6 +49,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
 
   Future<_GalleryData>? _future;
 
+  /// 窄屏来源面板独立于页面重建：数据/展开章节变化时用它驱动面板刷新
+  final ValueNotifier<int> _sheetTick = ValueNotifier<int>(0);
+
   @override
   void initState() {
     super.initState();
@@ -56,6 +61,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _sheetTick.dispose();
     _queryCtrl.dispose();
     super.dispose();
   }
@@ -91,6 +97,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     setState(() {
       _future = future;
     });
+    _sheetTick.value++;
   }
 
   Future<void> _ensureChapters(GalleryWork work) async {
@@ -103,6 +110,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       if (!mounted) return;
       setState(() => _chapters[work.key] = const []);
     }
+    _sheetTick.value++;
   }
 
   // ── 交互 ────────────────────────────────────────────────
@@ -224,15 +232,23 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   @override
   Widget build(BuildContext context) {
     final tone = ArchiveTone.of(context);
+    final touch = !isDesktop();
     return ArchivePage(
       title: '图库',
       code: 'ARCHIVE / GALLERY',
       actions: [
-        ArchiveIconButton(
-          icon: Icons.folder_open_rounded,
-          label: '打开目录',
-          onPressed: _openRoot,
-        ),
+        if (touch)
+          ArchiveIconButton(
+            icon: Icons.search_rounded,
+            label: '搜索',
+            onPressed: () => GlobalSearchScope.open(context),
+          ),
+        if (!touch)
+          ArchiveIconButton(
+            icon: Icons.folder_open_rounded,
+            label: '打开目录',
+            onPressed: _openRoot,
+          ),
         ArchiveIconButton(
           icon: Icons.refresh_rounded,
           label: '刷新',
@@ -245,80 +261,191 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1180),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 240,
-                  child: FutureBuilder<_GalleryData>(
-                    future: _future,
-                    builder: (context, snapshot) {
-                      final data = snapshot.data;
-                      return GallerySourcesRail(
-                        queryController: _queryCtrl,
-                        onQueryChanged: _onQueryChanged,
-                        kind: _kind,
-                        onKindChanged: _onKindChanged,
-                        works: data?.works ?? const [],
-                        comicCount: _countWorks(data, GalleryKind.comic),
-                        novelCount: _countWorks(data, GalleryKind.novel),
-                        selectedWork: _work,
-                        selectedChapter: _chapter,
-                        expandedKeys: _expanded,
-                        chaptersOf: _chapters,
-                        onToggleWork: _onToggleWork,
-                        onSelectWork: _onSelectWork,
-                        onSelectChapter: _onSelectChapter,
-                        rootPath: _rootPath,
-                        onOpenRoot: _openRoot,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // 窄屏（手机竖屏）：左栏 240 会把主区挤到几乎为 0，
+                // 改成「筛选摘要 + 底部面板」承载来源树与搜索。
+                final wide = constraints.maxWidth >= 760;
+                return FutureBuilder<_GalleryData>(
+                  future: _future,
+                  builder: (context, snapshot) {
+                    final data = snapshot.data;
+                    final main = _buildMainFuture(snapshot, tone);
+                    if (!wide) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildCompactFilterBar(tone),
+                          const SizedBox(height: 10),
+                          Expanded(child: main),
+                        ],
                       );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 24),
-                Container(
-                  width: ArchiveGeometry.hairlineWidth,
-                  color: tone.hairline,
-                ),
-                const SizedBox(width: 24),
-                Expanded(
-                  child: FutureBuilder<_GalleryData>(
-                    future: _future,
-                    builder: (context, snapshot) {
-                      if (snapshot.hasError) {
-                        return ArchiveLoadError(
-                          message: '图库加载失败：${snapshot.error}',
-                        );
-                      }
-                      final data = snapshot.data;
-                      if (data == null) {
-                        return const Center(
-                          child: SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: 240,
+                          child: GallerySourcesRail(
+                            queryController: _queryCtrl,
+                            onQueryChanged: _onQueryChanged,
+                            kind: _kind,
+                            onKindChanged: _onKindChanged,
+                            works: data?.works ?? const [],
+                            comicCount: _countWorks(data, GalleryKind.comic),
+                            novelCount: _countWorks(data, GalleryKind.novel),
+                            selectedWork: _work,
+                            selectedChapter: _chapter,
+                            expandedKeys: _expanded,
+                            chaptersOf: _chapters,
+                            onToggleWork: _onToggleWork,
+                            onSelectWork: _onSelectWork,
+                            onSelectChapter: _onSelectChapter,
+                            rootPath: _rootPath,
+                            onOpenRoot: _openRoot,
                           ),
-                        );
-                      }
-                      // 删到当前页空了：退回第一页重查，避免停在空白页
-                      if (data.page.items.isEmpty &&
-                          data.page.total > 0 &&
-                          _page > 0) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (!mounted) return;
-                          setState(() => _page = 0);
-                          _reload();
-                        });
-                      }
-                      return _buildMain(tone, data);
-                    },
-                  ),
-                ),
-              ],
+                        ),
+                        const SizedBox(width: 24),
+                        Container(
+                          width: ArchiveGeometry.hairlineWidth,
+                          color: tone.hairline,
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(child: main),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// 主区三态：错误 / 加载 / 数据
+  Widget _buildMainFuture(
+    AsyncSnapshot<_GalleryData> snapshot,
+    ArchiveTone tone,
+  ) {
+    if (snapshot.hasError) {
+      return ArchiveLoadError(message: '图库加载失败：${snapshot.error}');
+    }
+    final data = snapshot.data;
+    if (data == null) {
+      return const Center(
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    // 删到当前页空了：退回第一页重查，避免停在空白页
+    if (data.page.items.isEmpty && data.page.total > 0 && _page > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => _page = 0);
+        _reload();
+      });
+    }
+    return _buildMain(tone, data);
+  }
+
+  /// 窄屏顶部：当前筛选摘要 + 打开来源树面板
+  Widget _buildCompactFilterBar(ArchiveTone tone) {
+    final chapter = _chapter;
+    final summary = _query.isNotEmpty
+        ? '搜索「$_query」'
+        : _work != null
+        ? '${_work!.workTitle}'
+              '${chapter == null ? '' : ' · ${chapter.isEmpty ? '未分类' : chapter}'}'
+        : switch (_kind) {
+            GalleryKind.comic => '漫画',
+            GalleryKind.novel => '小说',
+            null => '全部图片',
+          };
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            summary,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ArchiveType.meta.copyWith(color: tone.muted),
+          ),
+        ),
+        const SizedBox(width: 8),
+        ArchiveIconButton(
+          icon: Icons.tune_rounded,
+          label: '来源与筛选',
+          onPressed: _openSourcesSheet,
+        ),
+      ],
+    );
+  }
+
+  /// 窄屏：来源树 + 搜索放进底部面板（选中作品/章节后自动收起）
+  Future<void> _openSourcesSheet() async {
+    final tone = ArchiveTone.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: tone.surface,
+      builder: (sheetContext) {
+        // 面板是独立路由，不随页面 setState 重建：监听 _sheetTick 刷新数据
+        return ValueListenableBuilder<int>(
+          valueListenable: _sheetTick,
+          builder: (context, _, _) {
+            final height = MediaQuery.sizeOf(context).height * 0.72;
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: height,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                    child: FutureBuilder<_GalleryData>(
+                      future: _future,
+                      builder: (context, snapshot) {
+                        final data = snapshot.data;
+                        return GallerySourcesRail(
+                          queryController: _queryCtrl,
+                          onQueryChanged: _onQueryChanged,
+                          kind: _kind,
+                          onKindChanged: _onKindChanged,
+                          works: data?.works ?? const [],
+                          comicCount: _countWorks(data, GalleryKind.comic),
+                          novelCount: _countWorks(data, GalleryKind.novel),
+                          selectedWork: _work,
+                          selectedChapter: _chapter,
+                          expandedKeys: _expanded,
+                          chaptersOf: _chapters,
+                          onToggleWork: _onToggleWork,
+                          onSelectWork: (work) {
+                            _onSelectWork(work);
+                            Navigator.of(sheetContext).maybePop();
+                          },
+                          onSelectChapter: (work, chapter) {
+                            _onSelectChapter(work, chapter);
+                            Navigator.of(sheetContext).maybePop();
+                          },
+                          rootPath: _rootPath,
+                          onOpenRoot: _openRoot,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -493,7 +620,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           Text(
             searching
                 ? '换个关键词试试：作品名 / 文件名 / bangumi id'
-                : '在漫画 / 小说阅读器里 hover 图片，点保存到图库',
+                : '在漫画 / 小说阅读器里点图片上的保存按钮，存到图库',
             style: ArchiveType.meta.copyWith(color: tone.muted),
           ),
         ],
@@ -510,33 +637,41 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   ) {
     return SizedBox(
       height: 40,
-      child: Row(
-        children: [
-          ArchiveCode(
-            'PAGE ${(_page + 1).toString().padLeft(2, '0')} / '
-            '${(pages < 1 ? 1 : pages).toString().padLeft(2, '0')}',
-            color: tone.muted,
-          ),
-          Expanded(
-            child: Center(
-              child: ArchiveFocusPager(
-                page: _page,
-                totalPages: pages < 1 ? 1 : pages,
-                totalEntries: total,
-                onPageChanged: (page) {
-                  setState(() => _page = page);
-                  _reload();
-                },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 窄屏左右两段编号会把分页条挤到裁切，只保留分页器本身
+          final compact = constraints.maxWidth < 480;
+          return Row(
+            children: [
+              if (!compact)
+                ArchiveCode(
+                  'PAGE ${(_page + 1).toString().padLeft(2, '0')} / '
+                  '${(pages < 1 ? 1 : pages).toString().padLeft(2, '0')}',
+                  color: tone.muted,
+                ),
+              Expanded(
+                child: Center(
+                  child: ArchiveFocusPager(
+                    page: _page,
+                    totalPages: pages < 1 ? 1 : pages,
+                    totalEntries: total,
+                    onPageChanged: (page) {
+                      setState(() => _page = page);
+                      _reload();
+                    },
+                  ),
+                ),
               ),
-            ),
-          ),
-          Text(
-            total == 0
-                ? '0 / 0'
-                : '$start–${end > total ? total : end} / $total',
-            style: ArchiveType.code.copyWith(color: tone.muted),
-          ),
-        ],
+              if (!compact)
+                Text(
+                  total == 0
+                      ? '0 / 0'
+                      : '$start–${end > total ? total : end} / $total',
+                  style: ArchiveType.code.copyWith(color: tone.muted),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

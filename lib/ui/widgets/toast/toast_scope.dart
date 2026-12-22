@@ -69,15 +69,25 @@ class ToastLayer extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final messages = controller.visible;
+        final mq = MediaQuery.of(context);
+        // 手机竖屏：底部有系统手势条 + 底部导航栏，消息改为居中并上移
+        final compact = mq.size.width < 600;
+        final bottomInset = mq.padding.bottom + (compact ? 88.0 : 24.0);
         return IgnorePointer(
           ignoring: messages.isEmpty,
           child: Align(
-            alignment: Alignment.bottomRight,
+            alignment: compact ? Alignment.bottomCenter : Alignment.bottomRight,
             child: Padding(
-              padding: const EdgeInsets.only(right: 24, bottom: 24),
+              padding: EdgeInsets.only(
+                right: compact ? 0 : 24,
+                left: compact ? 16 : 0,
+                bottom: bottomInset,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: compact
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.end,
                 children: [
                   for (final message in messages)
                     Padding(

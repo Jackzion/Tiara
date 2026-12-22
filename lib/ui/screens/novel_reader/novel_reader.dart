@@ -447,10 +447,7 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
         return;
       }
       final dy = rp.localToGlobal(Offset.zero).dy + boxes.first.top;
-      final target =
-          _scrollController.offset +
-          dy -
-          (MediaQuery.of(context).padding.top + 64);
+      final target = _scrollController.offset + dy - _topInset(context);
       _scrollController.jumpTo(
         target.clamp(0.0, _scrollController.position.maxScrollExtent),
       );
@@ -478,7 +475,13 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
   void _onBack() {
     _progressTimer?.cancel();
     _saveProgress();
-    ref.read(appRouterProvider).maybePop();
+    // 用 Navigator 直接 pop：外层 PopScope 已拦截系统返回，再走 maybePop 会递归
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isFirst) {
+      Navigator.of(context).pop();
+    } else {
+      ref.read(appRouterProvider).maybePop();
+    }
   }
 
   @override
@@ -492,71 +495,79 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
     );
     final state = readerAsync.value;
     final brightness = Theme.of(context).brightness;
-    return Scaffold(
-      backgroundColor: _prefs.paper.background(brightness),
-      body: Stack(
-        children: [
-          // 正文：段落流
-          Positioned.fill(
-            child: readerAsync.when(
-              loading: () => const NotReady(),
-              error: (e, st) => _buildError('$e'),
-              data: _buildReader,
+    // Android 系统返回 / 手势返回：先落库阅读进度再出页
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _onBack();
+      },
+      child: Scaffold(
+        backgroundColor: _prefs.paper.background(brightness),
+        body: Stack(
+          children: [
+            // 正文：段落流
+            Positioned.fill(
+              child: readerAsync.when(
+                loading: () => const NotReady(),
+                error: (e, st) => _buildError('$e'),
+                data: _buildReader,
+              ),
             ),
-          ),
-          if (_sidebarVisible && state != null) _buildSidebar(state),
-          // 顶部栏：书名 · 章名（点中央显隐）
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              ignoring: !_showChrome,
-              child: AnimatedOpacity(
-                opacity: _showChrome ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                child: _TopBar(
-                  title: state != null && state.chapterTitle.isNotEmpty
-                      ? '${widget.title} · ${state.chapterTitle}'
-                      : (widget.chapterTitle.isNotEmpty
-                            ? '${widget.title} · ${widget.chapterTitle}'
-                            : widget.title),
-                  onBack: _onBack,
+            if (_sidebarVisible && state != null) _buildSidebar(state),
+            // 顶部栏：书名 · 章名（点中央显隐）
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                ignoring: !_showChrome,
+                child: AnimatedOpacity(
+                  opacity: _showChrome ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: _TopBar(
+                    title: state != null && state.chapterTitle.isNotEmpty
+                        ? '${widget.title} · ${state.chapterTitle}'
+                        : (widget.chapterTitle.isNotEmpty
+                              ? '${widget.title} · ${widget.chapterTitle}'
+                              : widget.title),
+                    onBack: _onBack,
+                  ),
                 ),
               ),
             ),
-          ),
-          // 底部：进度 + 上下章 + 设置
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              ignoring: !_showChrome,
-              child: AnimatedOpacity(
-                opacity: _showChrome ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                child: _BottomBar(
-                  progress: _progress(state),
-                  pageLabel: _chapterLabel(state),
-                  hasPrev: state?.prevChapterId != null,
-                  hasNext: state?.nextChapterId != null,
-                  onPrev: () => _goChapter(
-                    state!.prevChapterId!,
-                    state.prevChapterTitle ?? '',
+            // 底部：进度 + 上下章 + 设置
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                ignoring: !_showChrome,
+                child: AnimatedOpacity(
+                  opacity: _showChrome ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: _BottomBar(
+                    progress: _progress(state),
+                    pageLabel: _chapterLabel(state),
+                    hasPrev: state?.prevChapterId != null,
+                    hasNext: state?.nextChapterId != null,
+                    onPrev: () => _goChapter(
+                      state!.prevChapterId!,
+                      state.prevChapterTitle ?? '',
+                    ),
+                    onNext: () => _goChapter(
+                      state!.nextChapterId!,
+                      state.nextChapterTitle ?? '',
+                    ),
+                    onCatalog: () => _openSidebar(NovelSidebarTab.catalog),
+                    onFind: () => _openSidebar(NovelSidebarTab.search),
+                    onSettings: _showSettings,
                   ),
-                  onNext: () => _goChapter(
-                    state!.nextChapterId!,
-                    state.nextChapterTitle ?? '',
-                  ),
-                  onCatalog: () => _openSidebar(NovelSidebarTab.catalog),
-                  onFind: () => _openSidebar(NovelSidebarTab.search),
-                  onSettings: _showSettings,
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -583,10 +594,16 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
     ),
   );
 
+  /// 正文区上下留白：顶栏 / 底栏高度 + 系统栏（edge-to-edge 下状态栏、手势条）
+  double _topInset(BuildContext context) =>
+      MediaQuery.paddingOf(context).top + 56;
+  double _bottomInset(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom + 64;
+
   /// 正文区版面（滚动/分页共用：屏宽扣边距、屏高扣上下留白）
   NovelLayout _layout(Size size) => NovelLayout(
     width: size.width - _prefs.pageMargin * 2,
-    height: size.height - 64 - 88,
+    height: size.height - _topInset(context) - _bottomInset(context),
     fontSize: _prefs.fontSize,
     lineHeight: _prefs.lineHeight,
     letterSpacing: _prefs.letterSpacing,
@@ -632,9 +649,9 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
           controller: _scrollController,
           padding: EdgeInsets.fromLTRB(
             _prefs.pageMargin,
-            64,
+            _topInset(context),
             _prefs.pageMargin,
-            88,
+            _bottomInset(context),
           ),
           itemCount: state.paragraphs.length + (hasNext ? 1 : 0),
           itemBuilder: (context, index) {
@@ -657,10 +674,13 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
               key: _keys.putIfAbsent(index, () => GlobalKey()),
               padding: EdgeInsets.only(bottom: _paragraphGap),
               // 一图一页：插图独占整个正文视口（高度 = 屏高 - 上下留白，
-              // 与 ListView 的 fromLTRB(24, 64, 24, 88) 对应）
+              // 与 ListView 的上下 padding 对应）
               child: imageUrl != null
                   ? SizedBox(
-                      height: MediaQuery.of(context).size.height - 64 - 88,
+                      height:
+                          MediaQuery.sizeOf(context).height -
+                          _topInset(context) -
+                          _bottomInset(context),
                       child: _ParagraphImage(
                         url: imageUrl,
                         saveName:
@@ -766,7 +786,9 @@ class _TopBar extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  style: MediaQuery.sizeOf(context).width < 600
+                      ? Theme.of(context).textTheme.titleMedium
+                      : Theme.of(context).textTheme.headlineMedium,
                 ),
               ),
             ],
@@ -819,39 +841,81 @@ class _BottomBar extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: hasPrev ? onPrev : null,
-                    icon: const Icon(Icons.chevron_left, size: 18),
-                    label: const Text('上一章'),
-                  ),
-                  TextButton.icon(
-                    onPressed: hasNext ? onNext : null,
-                    icon: const Icon(Icons.chevron_right, size: 18),
-                    label: const Text('下一章'),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: onCatalog,
-                    icon: const Icon(Icons.toc, size: 18),
-                    tooltip: '目录',
-                  ),
-                  IconButton(
-                    onPressed: onFind,
-                    icon: const Icon(Icons.search, size: 18),
-                    tooltip: '章内查找',
-                  ),
-                  IconButton(
-                    onPressed: onSettings,
-                    icon: const Icon(Icons.text_fields, size: 18),
-                    tooltip: '阅读设置',
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 16),
-                    child: Text(pageLabel, style: body3Regular),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // 手机竖屏：上下章收起为图标按钮，页码单独占一行，避免溢出
+                  final compact = constraints.maxWidth < 520;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (compact)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            left: 8,
+                            top: 2,
+                            bottom: 2,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              pageLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: body3Regular.copyWith(color: tone.muted),
+                            ),
+                          ),
+                        ),
+                      Row(
+                        children: [
+                          if (compact) ...[
+                            IconButton(
+                              onPressed: hasPrev ? onPrev : null,
+                              icon: const Icon(Icons.chevron_left, size: 22),
+                              tooltip: '上一章',
+                            ),
+                            IconButton(
+                              onPressed: hasNext ? onNext : null,
+                              icon: const Icon(Icons.chevron_right, size: 22),
+                              tooltip: '下一章',
+                            ),
+                          ] else ...[
+                            TextButton.icon(
+                              onPressed: hasPrev ? onPrev : null,
+                              icon: const Icon(Icons.chevron_left, size: 18),
+                              label: const Text('上一章'),
+                            ),
+                            TextButton.icon(
+                              onPressed: hasNext ? onNext : null,
+                              icon: const Icon(Icons.chevron_right, size: 18),
+                              label: const Text('下一章'),
+                            ),
+                          ],
+                          const Spacer(),
+                          IconButton(
+                            onPressed: onCatalog,
+                            icon: const Icon(Icons.toc, size: 18),
+                            tooltip: '目录',
+                          ),
+                          IconButton(
+                            onPressed: onFind,
+                            icon: const Icon(Icons.search, size: 18),
+                            tooltip: '章内查找',
+                          ),
+                          IconButton(
+                            onPressed: onSettings,
+                            icon: const Icon(Icons.text_fields, size: 18),
+                            tooltip: '阅读设置',
+                          ),
+                          if (!compact)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 16),
+                              child: Text(pageLabel, style: body3Regular),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],

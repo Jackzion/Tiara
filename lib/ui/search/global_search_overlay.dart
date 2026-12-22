@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:movies/ui/search/global_search_controller.dart';
 import 'package:movies/ui/theme/theme.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 全屏幕布 + 居中超大搜索框（全局搜索 UI 层）
 ///
@@ -51,6 +52,10 @@ class GlobalSearchOverlay extends StatelessWidget {
                 listenable: controller,
                 builder: (context, _) {
                   final open = controller.isOpen;
+                  // 手机竖屏：字号 / 边距收窄，并让出软键盘高度
+                  final compact = MediaQuery.sizeOf(context).width < 600;
+                  final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+                  final fontSize = compact ? 22.0 : 32.0;
                   return Stack(
                     fit: StackFit.expand,
                     children: [
@@ -75,132 +80,150 @@ class GlobalSearchOverlay extends StatelessWidget {
                       Center(
                         child: IgnorePointer(
                           ignoring: !open,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 900),
+                          child: SafeArea(
+                            bottom: false,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                              ),
-                              child: Material(
-                                color: open ? tone.surface : Colors.transparent,
-                                // 纸卡必须有一道发丝线，否则在浅色纱幕上几乎看不见
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    ArchiveGeometry.panelRadius,
-                                  ),
-                                  side: BorderSide(
-                                    color: open
-                                        ? tone.hairline
-                                        : Colors.transparent,
-                                    width: ArchiveGeometry.hairlineWidth,
-                                  ),
+                              padding: EdgeInsets.only(bottom: keyboardInset),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 900,
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 8,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: compact ? 16 : 24,
                                   ),
-                                  child: Focus(
-                                    onKeyEvent: (node, event) {
-                                      if (event is KeyDownEvent &&
-                                          event.logicalKey ==
-                                              LogicalKeyboardKey.escape) {
-                                        if (onEscape != null) {
-                                          onEscape!();
-                                        } else {
-                                          controller.close();
-                                        }
-                                        return KeyEventResult.handled;
-                                      }
-                                      return KeyEventResult.ignored;
-                                    },
-                                    child: Shortcuts(
-                                      shortcuts:
-                                          const <ShortcutActivator, Intent>{
-                                            SingleActivator(
-                                              LogicalKeyboardKey.backspace,
-                                            ): _DeleteBackwardIntent(),
-                                            SingleActivator(
-                                              LogicalKeyboardKey.delete,
-                                            ): _DeleteForwardIntent(),
-                                          },
-                                      child: Actions(
-                                        actions: <Type, Action<Intent>>{
-                                          _DeleteBackwardIntent:
-                                              CallbackAction<
-                                                _DeleteBackwardIntent
-                                              >(
-                                                onInvoke: (_) {
-                                                  if (controller.isComposing) {
-                                                    return null;
-                                                  }
-                                                  controller.applyBackspace();
-                                                  return null;
-                                                },
-                                              ),
-                                          _DeleteForwardIntent:
-                                              CallbackAction<
-                                                _DeleteForwardIntent
-                                              >(
-                                                onInvoke: (_) {
-                                                  if (controller.isComposing) {
-                                                    return null;
-                                                  }
-                                                  controller
-                                                      .applyForwardDelete();
-                                                  return null;
-                                                },
-                                              ),
-                                        },
-                                        child: TextField(
-                                          key: const ValueKey(
-                                            'global_search_field',
-                                          ),
-                                          controller: controller.textController,
-                                          focusNode: controller.fieldFocusNode,
-                                          autofocus: true,
-                                          autocorrect: false,
-                                          enableSuggestions: false,
-                                          enableIMEPersonalizedLearning: false,
-                                          smartDashesType:
-                                              SmartDashesType.disabled,
-                                          smartQuotesType:
-                                              SmartQuotesType.disabled,
-                                          style: TextStyle(
-                                            color: open
-                                                ? tone.ink
-                                                : Colors.transparent,
-                                            fontSize: 32,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                          cursorColor: open
-                                              ? tone.ink
-                                              : Colors.transparent,
-                                          decoration: InputDecoration(
-                                            border: InputBorder.none,
-                                            hintText: open ? '搜索番剧…' : '',
-                                            hintStyle: TextStyle(
-                                              color: tone.muted,
-                                              fontSize: 32,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                            suffixIcon: open
-                                                ? const Icon(
-                                                    Icons.search,
-                                                    color: posterBorder,
-                                                    size: 32,
-                                                  )
-                                                : null,
-                                          ),
-                                          textInputAction:
-                                              TextInputAction.search,
-                                          onSubmitted: (value) {
-                                            if (onSubmitted != null) {
-                                              onSubmitted!(value);
+                                  child: Material(
+                                    color: open
+                                        ? tone.surface
+                                        : Colors.transparent,
+                                    // 纸卡必须有一道发丝线，否则在浅色纱幕上几乎看不见
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        ArchiveGeometry.panelRadius,
+                                      ),
+                                      side: BorderSide(
+                                        color: open
+                                            ? tone.hairline
+                                            : Colors.transparent,
+                                        width: ArchiveGeometry.hairlineWidth,
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 8,
+                                      ),
+                                      child: Focus(
+                                        onKeyEvent: (node, event) {
+                                          if (event is KeyDownEvent &&
+                                              event.logicalKey ==
+                                                  LogicalKeyboardKey.escape) {
+                                            if (onEscape != null) {
+                                              onEscape!();
                                             } else {
                                               controller.close();
                                             }
-                                          },
+                                            return KeyEventResult.handled;
+                                          }
+                                          return KeyEventResult.ignored;
+                                        },
+                                        child: Shortcuts(
+                                          shortcuts:
+                                              const <ShortcutActivator, Intent>{
+                                                SingleActivator(
+                                                  LogicalKeyboardKey.backspace,
+                                                ): _DeleteBackwardIntent(),
+                                                SingleActivator(
+                                                  LogicalKeyboardKey.delete,
+                                                ): _DeleteForwardIntent(),
+                                              },
+                                          child: Actions(
+                                            actions: <Type, Action<Intent>>{
+                                              _DeleteBackwardIntent:
+                                                  CallbackAction<
+                                                    _DeleteBackwardIntent
+                                                  >(
+                                                    onInvoke: (_) {
+                                                      if (controller
+                                                          .isComposing) {
+                                                        return null;
+                                                      }
+                                                      controller
+                                                          .applyBackspace();
+                                                      return null;
+                                                    },
+                                                  ),
+                                              _DeleteForwardIntent:
+                                                  CallbackAction<
+                                                    _DeleteForwardIntent
+                                                  >(
+                                                    onInvoke: (_) {
+                                                      if (controller
+                                                          .isComposing) {
+                                                        return null;
+                                                      }
+                                                      controller
+                                                          .applyForwardDelete();
+                                                      return null;
+                                                    },
+                                                  ),
+                                            },
+                                            child: TextField(
+                                              key: const ValueKey(
+                                                'global_search_field',
+                                              ),
+                                              controller:
+                                                  controller.textController,
+                                              focusNode:
+                                                  controller.fieldFocusNode,
+                                              // 桌面端常驻聚焦供中文 IME 使用；
+                                              // 移动端由 open() 时再请求焦点，避免启动弹键盘
+                                              autofocus: isDesktop(),
+                                              autocorrect: false,
+                                              enableSuggestions: false,
+                                              enableIMEPersonalizedLearning:
+                                                  false,
+                                              smartDashesType:
+                                                  SmartDashesType.disabled,
+                                              smartQuotesType:
+                                                  SmartQuotesType.disabled,
+                                              style: TextStyle(
+                                                color: open
+                                                    ? tone.ink
+                                                    : Colors.transparent,
+                                                fontSize: fontSize,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                              cursorColor: open
+                                                  ? tone.ink
+                                                  : Colors.transparent,
+                                              decoration: InputDecoration(
+                                                border: InputBorder.none,
+                                                hintText: open ? '搜索番剧…' : '',
+                                                hintStyle: TextStyle(
+                                                  color: tone.muted,
+                                                  fontSize: fontSize,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                                suffixIcon: open
+                                                    ? Icon(
+                                                        Icons.search,
+                                                        color: tone.muted,
+                                                        size: fontSize,
+                                                      )
+                                                    : null,
+                                              ),
+                                              textInputAction:
+                                                  TextInputAction.search,
+                                              onSubmitted: (value) {
+                                                if (onSubmitted != null) {
+                                                  onSubmitted!(value);
+                                                } else {
+                                                  controller.close();
+                                                }
+                                              },
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),

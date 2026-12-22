@@ -5,6 +5,7 @@ import 'package:colorize_lumberdash/colorize_lumberdash.dart';
 import 'package:desktop_window/desktop_window.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:media_kit/media_kit.dart';
@@ -46,19 +47,35 @@ void main() async {
   }
   MediaKit.ensureInitialized();
 
-  // set window options before show
-  await windowManager.ensureInitialized();
-  WindowOptions windowOptions = const WindowOptions(
-    // hide title bar
-    titleBarStyle: TitleBarStyle.hidden,
-  );
-  windowManager.waitUntilReadyToShow(windowOptions, () async {
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  // 移动端：Android 15+ 强制 edge-to-edge，显式开启并让系统栏透明，
+  // 页面自己用 MediaQuery.padding 让出状态栏 / 手势条。
+  if (!isDesktop()) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarContrastEnforced: false,
+      ),
+    );
+  }
 
-  // 桌面端限制窗口最小尺寸，避免过小导致布局不可用
+  // 桌面端专属：window_manager / desktop_window 只有 Windows/Linux/macOS
+  // 原生实现，Android 上调用会抛 MissingPluginException 卡死启动流程。
   if (isDesktop()) {
+    // set window options before show
+    await windowManager.ensureInitialized();
+    WindowOptions windowOptions = const WindowOptions(
+      // hide title bar
+      titleBarStyle: TitleBarStyle.hidden,
+    );
+    windowManager.waitUntilReadyToShow(windowOptions, () async {
+      await windowManager.show();
+      await windowManager.focus();
+    });
+
+    // 桌面端限制窗口最小尺寸，避免过小导致布局不可用
     windowManager.setMinimumSize(const Size(700, 600));
     await DesktopWindow.setWindowSize(const Size(700, 600));
   }
@@ -69,9 +86,11 @@ void main() async {
   // 初始化 lumberdash 日志工具
   putLumberdashToWork(withClients: [ColorizeLumberdash()]);
 
-  // 启动 APP 前检测 webView2 是否可用
-  final ok = await probeHeadlessWebview();
-  debugPrint('WebView2 available: $ok');
+  // 启动 APP 前检测 webView2 是否可用（仅 Windows 桌面有 WebView2）
+  if (Platform.isWindows) {
+    final ok = await probeHeadlessWebview();
+    debugPrint('WebView2 available: $ok');
+  }
 
   // 主题模式：预先读一次 prefs 作为初始值，避免首帧闪一下浅色
   final sharedPrefs = await SharedPreferences.getInstance();
@@ -125,18 +144,40 @@ class _MainAppState extends ConsumerState<MainApp> {
       // 全局搜索：包在路由子树外，Idle 吃可打印键 / Ctrl+K 唤起 Overlay
       // 全局消息：右下角 toast，同样在路由子树外（不参与返回栈）
       builder: (context, child) {
-        return GlobalSearchScope(
-          child: ToastScope(
-            child: Scaffold(
-              backgroundColor: ArchiveTone.of(context).pageEnd,
-              body: Column(
-                children: [
-                  // 自定义窗口栏
-                  ArchiveWindowBar(),
-                  Expanded(child: child ?? const SizedBox.shrink()),
-                ],
-              ),
-            ),
+        final content = child ?? const SizedBox.shrink();
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        // 状态栏图标明暗跟随主题（浅色纸底用深色图标，深色底用浅色图标）
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: dark
+              ? Brightness.light
+              : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        );
+        // 自定义窗口栏只在桌面端显示；Android 用系统状态栏，不需要假标题栏
+        final body = isDesktop()
+            ? Scaffold(
+                backgroundColor: ArchiveTone.of(context).pageEnd,
+                body: Column(
+                  children: [
+                    // 自定义窗口栏
+                    const ArchiveWindowBar(),
+                    Expanded(child: content),
+                  ],
+                ),
+              )
+            : content;
+        // 系统字号缩放封顶：档案风排版字号偏小，超大字号会把固定高度的行挤爆
+        return MediaQuery.withClampedTextScaling(
+          minScaleFactor: 0.85,
+          maxScaleFactor: 1.3,
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: overlayStyle,
+            child: GlobalSearchScope(child: ToastScope(child: body)),
           ),
         );
       },

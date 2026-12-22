@@ -15,6 +15,7 @@ import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/archive/archive_focus_pager.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 import 'package:movies/ui/widgets/reader/save_image_button.dart';
+import 'package:movies/utils/utils.dart';
 
 /// 图片适配模式：整页（默认，完整可见）/ 宽适应（铺满宽度，可捏合缩小看全貌）
 enum ComicFitMode {
@@ -314,7 +315,8 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
             ),
           ),
           if (showSave)
-            // 竖直居中贴右侧：避开顶部栏与底部进度条（两者都在上层 Stack 里）
+            // 竖直居中贴右侧：避开顶部栏与底部进度条（两者都在上层 Stack 里）。
+            // 桌面端 hover 才出现；触屏没有 hover，常驻显示。
             Positioned(
               top: 0,
               bottom: 0,
@@ -322,17 +324,20 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
               child: Center(
                 child: ValueListenableBuilder<bool>(
                   valueListenable: _pageHover,
-                  builder: (context, hovered, _) => IgnorePointer(
-                    ignoring: !hovered,
-                    child: AnimatedOpacity(
-                      opacity: hovered ? 1 : 0,
-                      duration: const Duration(milliseconds: 150),
-                      curve: Curves.easeOut,
-                      child: SaveImageButton(
-                        task: () => _savePage(state, saveIndex, loader),
+                  builder: (context, hovered, _) {
+                    final visible = !isDesktop() || hovered;
+                    return IgnorePointer(
+                      ignoring: !visible,
+                      child: AnimatedOpacity(
+                        opacity: visible ? 1 : 0,
+                        duration: const Duration(milliseconds: 150),
+                        curve: Curves.easeOut,
+                        child: SaveImageButton(
+                          task: () => _savePage(state, saveIndex, loader),
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -441,7 +446,9 @@ class _TopBar extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  style: MediaQuery.sizeOf(context).width < 600
+                      ? Theme.of(context).textTheme.titleMedium
+                      : Theme.of(context).textTheme.headlineMedium,
                 ),
               ),
               Padding(

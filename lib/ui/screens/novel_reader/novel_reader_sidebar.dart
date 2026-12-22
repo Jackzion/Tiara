@@ -117,8 +117,13 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
 
   @override
   Widget build(BuildContext context) {
+    // 手机窄屏按屏宽收窄，至少保留一条可点击的遮罩区域
+    final sidebarWidth = (MediaQuery.sizeOf(context).width * 0.86).clamp(
+      260.0,
+      330.0,
+    );
     return Container(
-      width: 330,
+      width: sidebarWidth,
       decoration: BoxDecoration(
         color: _tone.surface,
         border: Border(
@@ -128,18 +133,21 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
           ),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeader(),
-          _buildTabs(),
-          const ArchiveDivider(),
-          Expanded(
-            child: _tab == NovelSidebarTab.catalog
-                ? _buildCatalog()
-                : _buildSearch(),
-          ),
-        ],
+      child: SafeArea(
+        right: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildHeader(),
+            _buildTabs(),
+            const ArchiveDivider(),
+            Expanded(
+              child: _tab == NovelSidebarTab.catalog
+                  ? _buildCatalog()
+                  : _buildSearch(),
+            ),
+          ],
+        ),
       ),
     );
   }

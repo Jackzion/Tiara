@@ -70,66 +70,69 @@ class _ArchiveCharacterSheetState extends ConsumerState<ArchiveCharacterSheet> {
           ),
           child: Material(
             color: tone.surface,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 10),
-                // 抓手：桌面端也保留「可拖拽关闭」的视觉暗示
-                SizedBox(
-                  width: 36,
-                  height: 4,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: tone.hairline,
-                      borderRadius: BorderRadius.circular(2),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  // 抓手：桌面端也保留「可拖拽关闭」的视觉暗示
+                  SizedBox(
+                    width: 36,
+                    height: 4,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: tone.hairline,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ArchiveCode(
-                          'CHARACTER / '
-                          'WK-${(characterId ?? 0).toString().padLeft(5, '0')}',
-                        ),
-                      ),
-                      ArchiveIconButton(
-                        icon: Icons.close_rounded,
-                        label: '关闭',
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ],
-                  ),
-                ),
-                // 页签只在拿到条目 id 时出现（没 id 拿不到吐槽）
-                if (characterId != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                    child: ArchiveTabBar(
-                      tabs: const ['档案', '吐槽'],
-                      selectedIndex: _tab.index,
-                      onChanged: (index) =>
-                          setState(() => _tab = _CharacterTab.values[index]),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ArchiveCode(
+                            'CHARACTER / '
+                            'WK-${(characterId ?? 0).toString().padLeft(5, '0')}',
+                          ),
+                        ),
+                        ArchiveIconButton(
+                          icon: Icons.close_rounded,
+                          label: '关闭',
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
                     ),
                   ),
-                Flexible(
-                  child: characterId == null
-                      ? _SummaryBody(character: character)
-                      : switch (_tab) {
-                          // 档案：内容多高就多高（内部自己滚）
-                          _CharacterTab.profile => _DetailBody(
-                            characterId: characterId,
-                            seed: character,
-                          ),
-                          // 吐槽：列表吃满可用高度（分页懒渲染在内部做）
-                          _CharacterTab.comments => _CharacterCommentsTab(
-                            characterId: characterId,
-                          ),
-                        },
-                ),
-              ],
+                  // 页签只在拿到条目 id 时出现（没 id 拿不到吐槽）
+                  if (characterId != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                      child: ArchiveTabBar(
+                        tabs: const ['档案', '吐槽'],
+                        selectedIndex: _tab.index,
+                        onChanged: (index) =>
+                            setState(() => _tab = _CharacterTab.values[index]),
+                      ),
+                    ),
+                  Flexible(
+                    child: characterId == null
+                        ? _SummaryBody(character: character)
+                        : switch (_tab) {
+                            // 档案：内容多高就多高（内部自己滚）
+                            _CharacterTab.profile => _DetailBody(
+                              characterId: characterId,
+                              seed: character,
+                            ),
+                            // 吐槽：列表吃满可用高度（分页懒渲染在内部做）
+                            _CharacterTab.comments => _CharacterCommentsTab(
+                              characterId: characterId,
+                            ),
+                          },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -147,7 +150,9 @@ class _DetailBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final detailAsync = ref.watch(characterDetailControllerProvider(characterId));
+    final detailAsync = ref.watch(
+      characterDetailControllerProvider(characterId),
+    );
     // Riverpod 3 自动重试期间是 AsyncLoading(error:, retrying:)，
     // `when(error:)` 不触发——显式分支：数据 / 错误 / 骨架。
     final detail = detailAsync.value;
@@ -177,7 +182,9 @@ class _SummaryBody extends StatelessWidget {
     final tone = ArchiveTone.of(context);
     final info = character.character;
     final detail = this.detail;
-    final name = detail?.name.isNotEmpty == true ? detail!.name : (info?.name ?? '');
+    final name = detail?.name.isNotEmpty == true
+        ? detail!.name
+        : (info?.name ?? '');
     final nameCn = detail?.nameCn ?? '';
     final imageUrl = (detail?.imageUrl.isNotEmpty == true)
         ? detail!.imageUrl
@@ -397,10 +404,7 @@ class _SheetError extends StatelessWidget {
         children: [
           Icon(Icons.wifi_off_rounded, color: tone.muted, size: 28),
           const SizedBox(height: 12),
-          Text(
-            message,
-            style: ArchiveType.title.copyWith(color: tone.ink),
-          ),
+          Text(message, style: ArchiveType.title.copyWith(color: tone.ink)),
           const SizedBox(height: 6),
           Text(
             '请检查网络连接后重试',

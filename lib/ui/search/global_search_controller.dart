@@ -9,6 +9,12 @@ import 'package:flutter/widgets.dart';
 /// - **中文 IME**：输入框常驻并保持焦点，拼音组合/已提交文本出现时自动展开
 /// - 本地删除后短窗内修补平台回传的过期文本（Windows backspace 后打字复原）
 class GlobalSearchController extends ChangeNotifier {
+  /// 关闭搜索层后是否继续把焦点留在输入框上。
+  ///
+  /// 桌面端（Windows 中文 IME）必须保持聚焦才有 TextInput 客户端；
+  /// 移动端关闭后必须失焦，否则软键盘会一直挂在屏幕上。
+  final bool keepFocusOnClose;
+
   /// Overlay 是否已打开
   bool _open = false;
 
@@ -20,7 +26,7 @@ class GlobalSearchController extends ChangeNotifier {
   /// 超大搜索框焦点：常驻，关闭后也不丢，否则中文 IME 没有 TextInput 客户端
   final FocusNode fieldFocusNode = FocusNode();
 
-  GlobalSearchController() {
+  GlobalSearchController({this.keepFocusOnClose = true}) {
     textController.addListener(_onFieldChanged);
   }
 
@@ -92,8 +98,13 @@ class GlobalSearchController extends ChangeNotifier {
     // 丢弃可能残留的组合区
     textController.value = TextEditingValue.empty;
     notifyListeners();
-    // 焦点必须留在搜索框：否则下一次中文 IME 无 client，拼音进不来
-    ensureFieldFocused();
+    if (keepFocusOnClose) {
+      // 焦点必须留在搜索框：否则下一次中文 IME 无 client，拼音进不来
+      ensureFieldFocused();
+    } else {
+      // 移动端：失焦以收起软键盘
+      fieldFocusNode.unfocus();
+    }
   }
 
   /// IME 组合中（拼音候选等）：此时 backspace 交给输入法，不能本地删。
