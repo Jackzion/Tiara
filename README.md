@@ -1,8 +1,10 @@
-# Tiara
+<p align="center">
+  <img src="assets/icon/app_icon.png" alt="Tiara" width="120" />
+</p>
 
-一个跨端（Windows / Android / Web）的动漫、漫画、轻小说档案与阅读应用：追新番、看漫画、读小说、管理图库、用规则源看番，全部收在同一个「纸与档案」风格的界面里。
+<h1 align="center">Tiara</h1>
 
-数据主源为 **Bangumi**，横幅与 PV 由 **AniList** 按需补充；漫画走 Kazumi 规则（QuickJS），小说来自轻小说文库（wenku8）。
+<p align="center">一个跨端（Windows / Android）的动漫、漫画、轻小说档案与阅读应用</p>
 
 ![首页演示](docs/screenshot-home.png)
 
