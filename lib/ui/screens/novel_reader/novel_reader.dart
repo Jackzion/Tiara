@@ -16,6 +16,7 @@ import 'package:movies/state/novel_reader_controller.dart';
 import 'package:movies/ui/screens/novel_reader/novel_paged_view.dart';
 import 'package:movies/ui/screens/novel_reader/novel_reader_sidebar.dart';
 import 'package:movies/ui/theme/theme.dart';
+import 'package:movies/ui/widgets/archive/archive_work_link.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 import 'package:movies/ui/widgets/reader/downloadable_image.dart';
 import 'package:movies/ui/widgets/resilient_network_image.dart';
@@ -144,6 +145,7 @@ class NovelReader extends ConsumerStatefulWidget {
     required this.title,
     this.chapterTitle = '',
     this.animeDetail,
+    this.animeId,
     this.initialParagraph,
     this.initialOffset,
     super.key,
@@ -161,6 +163,10 @@ class NovelReader extends ConsumerStatefulWidget {
 
   /// 条目详情（书库记录挂靠：uid=bangumiId、type=details.type；从详情页进入时带上）
   final AnimeDetails? animeDetail;
+
+  /// 作品编号（Bangumi ID）：顶栏右上角「ARCHIVE / WK-xxxxx」跳详情用。
+  /// 续读入口没有完整详情时单独传；缺省回退 animeDetail.bangumiId。
+  final int? animeId;
 
   /// 跨章跳转锚点（全书搜索点击结果时传入；null = 按书库进度恢复）
   final int? initialParagraph;
@@ -418,6 +424,7 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
         title: widget.title,
         chapterTitle: chapter.title,
         animeDetail: widget.animeDetail,
+        animeId: widget.animeId,
         initialParagraph: paragraph,
         initialOffset: offset,
       ),
@@ -468,6 +475,7 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
         title: widget.title,
         chapterTitle: chapterTitle,
         animeDetail: widget.animeDetail,
+        animeId: widget.animeId,
       ),
     );
   }
@@ -531,6 +539,7 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
                         : (widget.chapterTitle.isNotEmpty
                               ? '${widget.title} · ${widget.chapterTitle}'
                               : widget.title),
+                    animeId: widget.animeDetail?.bangumiId ?? widget.animeId,
                     onBack: _onBack,
                   ),
                 ),
@@ -763,11 +772,16 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
   }
 }
 
-/// 顶部栏：返回 + 书名 · 章名
+/// 顶部栏：返回 + 书名 · 章名 + 作品档案标牌（跳详情）
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title, required this.onBack});
+  const _TopBar({
+    required this.title,
+    required this.animeId,
+    required this.onBack,
+  });
 
   final String title;
+  final int? animeId;
   final VoidCallback onBack;
 
   @override
@@ -791,6 +805,11 @@ class _TopBar extends StatelessWidget {
                       : Theme.of(context).textTheme.headlineMedium,
                 ),
               ),
+              if (animeId != null && animeId! > 0) ...[
+                const SizedBox(width: 10),
+                ArchiveWorkLink(animeId: animeId),
+              ],
+              const SizedBox(width: 12),
             ],
           ),
         ),

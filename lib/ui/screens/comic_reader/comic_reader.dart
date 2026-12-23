@@ -13,6 +13,7 @@ import 'package:movies/services/image_saver/image_saver.dart';
 import 'package:movies/state/comic_reader_controller.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/archive/archive_focus_pager.dart';
+import 'package:movies/ui/widgets/archive/archive_work_link.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 import 'package:movies/ui/widgets/reader/save_image_button.dart';
 import 'package:movies/utils/utils.dart';
@@ -45,12 +46,17 @@ class ComicReader extends ConsumerStatefulWidget {
     this.epTitle = '',
     super.key,
     this.animeDetail,
+    this.animeId,
   });
 
   final String sourceKey;
   final String comicId;
   final String epId;
   final AnimeDetails? animeDetail;
+
+  /// 作品编号（Bangumi ID）：顶栏右上角「ARCHIVE / WK-xxxxx」跳详情用。
+  /// 续看入口没有完整详情时单独传；缺省回退 animeDetail.bangumiId。
+  final int? animeId;
 
   /// 漫画标题（章名未加载出时的顶栏兜底）
   final String title;
@@ -136,6 +142,9 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
         .then((prefs) => prefs.setString(_comicFitModeKey, _fitMode.name));
   }
 
+  /// 作品编号：优先详情，其次显式传入
+  int? get _animeId => widget.animeDetail?.bangumiId ?? widget.animeId;
+
   void _notifyVisible(int index) {
     ref
         .read(
@@ -205,6 +214,7 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
                             ? widget.epTitle
                             : widget.title),
                   pageLabel: _pageLabel(state),
+                  animeId: _animeId,
                   onBack: () => ref.read(appRouterProvider).maybePop(),
                 ),
               ),
@@ -293,6 +303,8 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
                           epId: state.nextEpId!,
                           title: '',
                           epTitle: state.nextEpTitle ?? '',
+                          animeDetail: widget.animeDetail,
+                          animeId: widget.animeId,
                         ),
                       ),
                     );
@@ -417,16 +429,18 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
   }
 }
 
-/// 顶部栏：返回 + 章名 + 页码
+/// 顶部栏：返回 + 章名 + 页码 + 作品档案标牌（跳详情）
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.title,
     required this.pageLabel,
+    required this.animeId,
     required this.onBack,
   });
 
   final String title;
   final String pageLabel;
+  final int? animeId;
   final VoidCallback onBack;
 
   @override
@@ -451,13 +465,11 @@ class _TopBar extends StatelessWidget {
                       : Theme.of(context).textTheme.headlineMedium,
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Text(
-                  pageLabel,
-                  style: body2Regular.copyWith(color: tone.muted),
-                ),
-              ),
+              if (animeId != null && animeId! > 0) ...[
+                const SizedBox(width: 10),
+                ArchiveWorkLink(animeId: animeId),
+              ],
+              const SizedBox(width: 12),
             ],
           ),
         ),

@@ -77,6 +77,7 @@ class ComicReaderRoute extends PageRouteInfo<ComicReaderRouteArgs> {
     String epTitle = '',
     Key? key,
     AnimeDetails? animeDetail,
+    int? animeId,
     List<PageRouteInfo>? children,
   }) : super(
          ComicReaderRoute.name,
@@ -88,6 +89,7 @@ class ComicReaderRoute extends PageRouteInfo<ComicReaderRouteArgs> {
            epTitle: epTitle,
            key: key,
            animeDetail: animeDetail,
+           animeId: animeId,
          ),
          initialChildren: children,
        );
@@ -106,6 +108,7 @@ class ComicReaderRoute extends PageRouteInfo<ComicReaderRouteArgs> {
         epTitle: args.epTitle,
         key: args.key,
         animeDetail: args.animeDetail,
+        animeId: args.animeId,
       );
     },
   );
@@ -120,6 +123,7 @@ class ComicReaderRouteArgs {
     this.epTitle = '',
     this.key,
     this.animeDetail,
+    this.animeId,
   });
 
   final String sourceKey;
@@ -136,9 +140,11 @@ class ComicReaderRouteArgs {
 
   final AnimeDetails? animeDetail;
 
+  final int? animeId;
+
   @override
   String toString() {
-    return 'ComicReaderRouteArgs{sourceKey: $sourceKey, comicId: $comicId, epId: $epId, title: $title, epTitle: $epTitle, key: $key, animeDetail: $animeDetail}';
+    return 'ComicReaderRouteArgs{sourceKey: $sourceKey, comicId: $comicId, epId: $epId, title: $title, epTitle: $epTitle, key: $key, animeDetail: $animeDetail, animeId: $animeId}';
   }
 
   @override
@@ -151,7 +157,8 @@ class ComicReaderRouteArgs {
         title == other.title &&
         epTitle == other.epTitle &&
         key == other.key &&
-        animeDetail == other.animeDetail;
+        animeDetail == other.animeDetail &&
+        animeId == other.animeId;
   }
 
   @override
@@ -162,7 +169,8 @@ class ComicReaderRouteArgs {
       title.hashCode ^
       epTitle.hashCode ^
       key.hashCode ^
-      animeDetail.hashCode;
+      animeDetail.hashCode ^
+      animeId.hashCode;
 }
 
 /// generated route for
@@ -239,6 +247,7 @@ class NovelReaderRoute extends PageRouteInfo<NovelReaderRouteArgs> {
     required String title,
     String chapterTitle = '',
     AnimeDetails? animeDetail,
+    int? animeId,
     int? initialParagraph,
     int? initialOffset,
     Key? key,
@@ -252,6 +261,7 @@ class NovelReaderRoute extends PageRouteInfo<NovelReaderRouteArgs> {
            title: title,
            chapterTitle: chapterTitle,
            animeDetail: animeDetail,
+           animeId: animeId,
            initialParagraph: initialParagraph,
            initialOffset: initialOffset,
            key: key,
@@ -272,6 +282,7 @@ class NovelReaderRoute extends PageRouteInfo<NovelReaderRouteArgs> {
         title: args.title,
         chapterTitle: args.chapterTitle,
         animeDetail: args.animeDetail,
+        animeId: args.animeId,
         initialParagraph: args.initialParagraph,
         initialOffset: args.initialOffset,
         key: args.key,
@@ -288,6 +299,7 @@ class NovelReaderRouteArgs {
     required this.title,
     this.chapterTitle = '',
     this.animeDetail,
+    this.animeId,
     this.initialParagraph,
     this.initialOffset,
     this.key,
@@ -305,6 +317,8 @@ class NovelReaderRouteArgs {
 
   final AnimeDetails? animeDetail;
 
+  final int? animeId;
+
   final int? initialParagraph;
 
   final int? initialOffset;
@@ -313,7 +327,7 @@ class NovelReaderRouteArgs {
 
   @override
   String toString() {
-    return 'NovelReaderRouteArgs{sourceKey: $sourceKey, bookId: $bookId, chapterId: $chapterId, title: $title, chapterTitle: $chapterTitle, animeDetail: $animeDetail, initialParagraph: $initialParagraph, initialOffset: $initialOffset, key: $key}';
+    return 'NovelReaderRouteArgs{sourceKey: $sourceKey, bookId: $bookId, chapterId: $chapterId, title: $title, chapterTitle: $chapterTitle, animeDetail: $animeDetail, animeId: $animeId, initialParagraph: $initialParagraph, initialOffset: $initialOffset, key: $key}';
   }
 
   @override
@@ -326,6 +340,7 @@ class NovelReaderRouteArgs {
         title == other.title &&
         chapterTitle == other.chapterTitle &&
         animeDetail == other.animeDetail &&
+        animeId == other.animeId &&
         initialParagraph == other.initialParagraph &&
         initialOffset == other.initialOffset &&
         key == other.key;
@@ -339,6 +354,7 @@ class NovelReaderRouteArgs {
       title.hashCode ^
       chapterTitle.hashCode ^
       animeDetail.hashCode ^
+      animeId.hashCode ^
       initialParagraph.hashCode ^
       initialOffset.hashCode ^
       key.hashCode;

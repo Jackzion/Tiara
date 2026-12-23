@@ -45,6 +45,7 @@ extension LibraryResumeNavigation on BuildContext {
             ? (resume.lastUnitTitle ?? '')
             : (resume.latestUnitTitle ?? ''),
         animeDetail: null,
+        animeId: resume.bangumiId,
       ),
     );
   }
@@ -68,6 +69,7 @@ extension LibraryResumeNavigation on BuildContext {
         epTitle: resume.lastUnitTitle ?? '',
         // 带上条目详情，阅读器才能把进度写回 uid=bangumiId 的主记录
         animeDetail: animeDetail,
+        animeId: animeDetail?.bangumiId ?? resume.bangumiId,
       ),
     );
   }

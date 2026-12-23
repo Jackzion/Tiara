@@ -10,6 +10,7 @@ import 'package:movies/services/video_source/video_source.dart';
 import 'package:movies/services/video_source/webview_video_source_service.dart';
 import 'package:movies/services/video_source/youtube_stream_service.dart';
 import 'package:movies/ui/theme/theme.dart';
+import 'package:movies/ui/widgets/archive/archive_work_link.dart';
 import 'package:movies/utils/system_proxy.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -61,6 +62,13 @@ class _VideoPageState extends ConsumerState<VideoPage> {
 
   /// 是否正片模式（有 playContext 且 rule 不为 null）
   bool get _isOnlinePlay => widget.playContext?.rule != null;
+
+  /// 作品编号：优先播放上下文，其次详情；顶栏右上角跳详情用
+  int? get _animeId {
+    final playId = widget.playContext?.animeId;
+    if (playId != null && playId > 0) return playId;
+    return widget.animeDetail?.bangumiId;
+  }
 
   @override
   void initState() {
@@ -179,6 +187,13 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        actions: [
+          if (_animeId != null && _animeId! > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(child: ArchiveWorkLink(animeId: _animeId)),
+            ),
+        ],
       ),
       body: play?.rule == null ? _buildTrailerBody() : _buildOnlineBody(play!),
     );

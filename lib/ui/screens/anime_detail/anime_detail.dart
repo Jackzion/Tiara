@@ -491,6 +491,7 @@ class _AnimeDetailState extends ConsumerState<AnimeDetail> {
           epId: epId,
           title: resume.title,
           epTitle: resume.lastUnitTitle ?? '',
+          animeDetail: details,
         ),
       );
       if (!mounted) return;
