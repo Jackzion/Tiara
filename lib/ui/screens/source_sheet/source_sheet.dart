@@ -7,6 +7,7 @@ import 'package:movies/data/models/source_rule.dart';
 import 'package:movies/network/rule_engine.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/ui/screens/source_sheet/source_import_dialog.dart';
+import 'package:movies/ui/screens/source_sheet/source_rules_dialog.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/utils/utils.dart';
 
@@ -62,6 +63,9 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
 
   /// 是否正在加载规则
   bool _loadingRules = true;
+
+  /// 规则库里是否有规则（区分「没导入过」与「有规则但都没开启」）
+  bool _hasAnyRule = false;
 
   @override
   void initState() {
@@ -138,15 +142,17 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
   }
 
   void _startSearch() async {
-    // 加载所有规则
+    // 加载所有规则：只搜索用户逐条开启的（默认全部关闭）
     final ruleRepo = await ref.read(rulesRepositoryProvider.future);
-    final rules = ruleRepo.getAll();
+    final allRules = ruleRepo.getAll();
+    final rules = allRules.where(ruleRepo.isEnabled).toList();
 
     // 先判断组件是否还存活 if(!mounted) ，避免在 dispose 后调用 setState
     if (!mounted) return;
     // init search rows
     setState(() {
       _loadingRules = false;
+      _hasAnyRule = allRules.isNotEmpty;
       _rows
         ..clear()
         ..addAll(rules.map(_SourceRow.new));
@@ -249,8 +255,39 @@ class _SourceSheetState extends ConsumerState<SourceSheet> {
     if (_loadingRules) {
       return const Center(child: CircularProgressIndicator());
     }
-    // 没有规则 - 提示导入规则 showSourceImportDialog
+    // 没有可搜索的规则：区分「规则库为空」与「有规则但都没开启」
     if (_rows.isEmpty) {
+      if (_hasAnyRule) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('没有开启的规则', style: body2Regular.copyWith(color: tone.ink)),
+                addVerticalSpace(8),
+                Text(
+                  '规则默认关闭：到 设置 → 规则管理 打开要使用的规则开关',
+                  textAlign: TextAlign.center,
+                  style: body3Regular.copyWith(color: tone.muted),
+                ),
+                addVerticalSpace(12),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    await showSourceRulesDialog(context);
+                    if (mounted) {
+                      setState(() => _rows.clear());
+                      _startSearch();
+                    }
+                  },
+                  icon: const Icon(Icons.tune),
+                  label: const Text('管理规则'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

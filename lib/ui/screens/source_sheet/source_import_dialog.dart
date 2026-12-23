@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:movies/data/models/source_rule.dart';
 import 'package:movies/providers.dart';
+import 'package:movies/services/rules/rule_subscription_service.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/utils/rule_import_parser.dart';
 import 'package:movies/utils/utils.dart';
@@ -116,11 +118,24 @@ class _SourceImportDialogState extends ConsumerState<SourceImportDialog> {
       // 解析 ruleParser
       final parseResult = RuleImportParser.parse(_textController.text);
 
+      // 连通性测试：固定关键词「学生会」真搜一次，报错的规则过滤掉
+      final engine = ref.read(ruleEngineProvider);
+      final accepted = <SourceRule>[];
+      final failures = List<String>.of(parseResult.failures);
+      for (final rule in parseResult.rules) {
+        final error = await testRuleConnectivity(rule, engine);
+        if (error == null) {
+          accepted.add(rule);
+        } else {
+          failures.add('${rule.name}：$error');
+        }
+      }
+
       // 合并入库
       final rulesRepository = await ref.read(rulesRepositoryProvider.future);
       final merged = await rulesRepository.mergeRules(
-        parseResult.rules,
-        failures: parseResult.failures,
+        accepted,
+        failures: failures,
         batchDuplicateCount: parseResult.duplicateCount,
       );
 

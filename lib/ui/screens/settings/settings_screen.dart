@@ -66,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
                     _ActionRow(
                       icon: Icons.travel_explore,
                       title: '规则管理',
-                      subtitle: '导入 / 启用 / 删除 Kazumi 规则',
+                      subtitle: 'GitHub 仓库订阅 · 手动导入 · 删除',
                       onTap: () => showSourceRulesDialog(context),
                     ),
                     const SizedBox(height: 32),
