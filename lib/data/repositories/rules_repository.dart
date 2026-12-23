@@ -36,10 +36,64 @@ class RulesRepository {
   // 整表 json 的存储 key
   static const String _storageKey = 'SourceRuleJson';
 
+  /// 每条规则的开启开关存储 key（JSON 数组，存 nameKey；缺省 = 全部关闭）
+  static const String enabledStorageKey = 'RuleEnabledJson';
+
   final Prefs _prefs;
   List<SourceRule>? _cache;
+  Set<String>? _enabledCache;
 
   RulesRepository(this._prefs);
+
+  // ---------------------------------------------------------------------------
+  // 规则开关（逐条手动开启；默认关闭；与规则表分开存，toggle 不重写整表）
+  // ---------------------------------------------------------------------------
+
+  /// 已开启规则的 nameKey 集合（小写）
+  Set<String> getEnabledKeys() {
+    final cache = _enabledCache;
+    if (cache != null) return Set.unmodifiable(cache);
+    final loaded = <String>{};
+    try {
+      final raw = _prefs.getString(enabledStorageKey);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final item in decoded) {
+            final key = item?.toString().trim().toLowerCase() ?? '';
+            if (key.isNotEmpty) loaded.add(key);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('RulesRepository getEnabledKeys error: $e');
+    }
+    _enabledCache = loaded;
+    return Set.unmodifiable(loaded);
+  }
+
+  /// 按 nameKey 判断是否开启
+  bool isEnabledKey(String nameKey) =>
+      getEnabledKeys().contains(nameKey.trim().toLowerCase());
+
+  /// 规则是否开启
+  bool isEnabled(SourceRule rule) => isEnabledKey(rule.nameKey);
+
+  /// 开启 / 关闭单条规则并落盘
+  Future<void> setEnabled(String name, bool enabled) async {
+    final key = name.trim().toLowerCase();
+    if (key.isEmpty) return;
+    final next = Set<String>.of(getEnabledKeys());
+    final changed = enabled ? next.add(key) : next.remove(key);
+    if (!changed) return;
+    await _saveEnabled(next);
+  }
+
+  Future<void> _saveEnabled(Set<String> keys) async {
+    _enabledCache = Set<String>.of(keys);
+    final sorted = keys.toList()..sort();
+    await _prefs.setString(enabledStorageKey, jsonEncode(sorted));
+  }
 
   /// 全部规则（内存缓存；损坏/空返回空列表）
   List<SourceRule> getAll() {
@@ -144,13 +198,33 @@ class RulesRepository {
     _cache = List<SourceRule>.of(rules);
     final encoded = jsonEncode(rules.map((r) => r.toJson()).toList());
     await _prefs.setString(_storageKey, encoded);
+    // 规则被删除 / 下架后清掉对应开关，避免同名新规则继承旧的开启状态
+    final validKeys = rules.map((r) => r.nameKey).toSet();
+    final enabled = Set<String>.of(getEnabledKeys());
+    final pruned = enabled.where(validKeys.contains).toSet();
+    if (pruned.length != enabled.length) {
+      await _saveEnabled(pruned);
+    }
   }
 
   Future<void> removeByName(String name) async {
-    final rules = getAll();
-    final index = rules.indexWhere((r) => r.name.toLowerCase() == name.toLowerCase());
-    if (index != -1) {
-      rules.removeAt(index);
+    final key = name.trim().toLowerCase();
+    final rules = List<SourceRule>.of(getAll());
+    final before = rules.length;
+    rules.removeWhere((r) => r.nameKey == key);
+    if (rules.length != before) {
+      await _saveAll(rules);
+    }
+  }
+
+  /// 批量删除（订阅刷新时清理已下架规则）；不存在的名字忽略，只落盘一次
+  Future<void> removeByNames(Iterable<String> names) async {
+    final keys = names.map((n) => n.trim().toLowerCase()).toSet();
+    if (keys.isEmpty) return;
+    final rules = List<SourceRule>.of(getAll());
+    final before = rules.length;
+    rules.removeWhere((r) => keys.contains(r.nameKey));
+    if (rules.length != before) {
       await _saveAll(rules);
     }
   }

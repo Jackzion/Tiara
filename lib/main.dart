@@ -14,6 +14,7 @@ import 'package:movies/services/comic_source/comic_rule_catalog.dart';
 import 'package:movies/services/follow/follow_providers.dart';
 import 'package:movies/services/gallery/gallery_providers.dart';
 import 'package:movies/state/genre_view_mode.dart';
+import 'package:movies/state/rule_subscription.dart';
 import 'package:movies/state/theme_mode.dart';
 import 'package:movies/ui/search/global_search_scope.dart';
 import 'package:movies/ui/theme/theme.dart';
@@ -101,12 +102,17 @@ void main() async {
   final seedGenreViewMode = parseAnimeViewMode(
     sharedPrefs.getString(genreViewModePrefsKey),
   );
+  // 规则订阅状态：只读本地缓存，不在这里扫描仓库
+  final seedRuleSubscription = parseRuleSubscriptionState(
+    sharedPrefs.getString(ruleSubscriptionPrefsKey),
+  );
 
   runApp(
     ProviderScope(
       overrides: [
         themeModeSeedProvider.overrideWithValue(seedThemeMode),
         genreViewModeSeedProvider.overrideWithValue(seedGenreViewMode),
+        ruleSubscriptionSeedProvider.overrideWithValue(seedRuleSubscription),
       ],
       child: const MainApp(),
     ),

@@ -50,6 +50,31 @@ class RuleEngine {
     return parseSearchHtml(rule, raw);
   }
 
+  /// 连通性探测：按规则发一次搜索请求，只看 HTTP 响应是否成功（2xx）。
+  ///
+  /// 成功返回 null；失败返回原因文案（如「HTTP 404」「连接失败」）。
+  /// 与 [search] 不同：只要 HTTP 成功就算连通，页面能打开但 XPath 无命中
+  /// （[NoResultException]）不算失败。
+  Future<String?> probeSearch(
+    SourceRule rule,
+    String keyword, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      await _fetchSearchHtml(rule, keyword, cancelToken: cancelToken);
+      return null;
+    } on RuleEngineException catch (e) {
+      final cause = e.cause;
+      if (cause is DioException) {
+        final status = cause.response?.statusCode;
+        if (status != null) return 'HTTP $status';
+      }
+      return '连接失败';
+    } catch (_) {
+      return '连接失败';
+    }
+  }
+
   /// 打开详情页，解析线路 + 分集页 URL。
   ///
   /// - [detailUrl] 必须是绝对 URL（一般来自 SearchItem.src）
