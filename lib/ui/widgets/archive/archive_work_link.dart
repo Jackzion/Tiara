@@ -35,7 +35,7 @@ class ArchiveWorkLink extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => context.router.push(AnimeDetailRoute(animeId: id)),
+            onTap: () => context.router.replace(AnimeDetailRoute(animeId: id)),
             customBorder: const StadiumBorder(),
             hoverColor: tone.raisedHigh,
             splashFactory: NoSplash.splashFactory,
