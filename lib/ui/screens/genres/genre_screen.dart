@@ -11,6 +11,7 @@ import 'package:movies/ui/screens/genres/genre_search_row.dart';
 import 'package:movies/ui/screens/genres/genre_section.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/archive/archive_focus_pager.dart';
+import 'package:movies/ui/widgets/archive/archive_sort_drawer.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 import 'package:movies/ui/widgets/vert_anime_list.dart';
@@ -85,9 +86,12 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
           Positioned.fill(
             child: Padding(
               // 分页器直接贴底：底部只留 12，安全区高度已由 media.padding.bottom 计入
-              padding: archivePagePadding(
-                context,
-              ).copyWith(bottom: media.padding.bottom + 12),
+              padding: EdgeInsets.fromLTRB(
+                media.padding.left + 16,
+                media.padding.top + 12,
+                media.padding.right + 16,
+                media.padding.bottom + 12,
+              ),
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
@@ -97,108 +101,123 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                       // 窄屏（手机竖屏）：右侧 242 筛选栏会把结果区挤没，
                       // 改成筛选栏进底部面板，结果区独占整宽。
                       final wide = constraints.maxWidth >= 760;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      return Stack(
                         children: [
-                          GenreSearchRow(pageState.keyword, (searchString) {
-                            _finishSearch(
-                              ref
-                                  .read(genreControllerProvider.notifier)
-                                  .searchByKeyword(searchString),
-                            );
-                            FocusScope.of(context).unfocus();
-                          }),
-                          addVerticalSpace(14),
-                          _buildFilterBar(
-                            pageState,
-                            showFilterButton: !wide,
-                            viewMode: viewMode,
-                          ),
-                          addVerticalSpace(16),
-                          // 结果计数 + 发丝线；not ready 时换成不确定进度条（不断滑动）
-                          pageState.isLoading
-                              ? const SizedBox(
-                                  height: 2,
-                                  child: LinearProgressIndicator(minHeight: 2),
-                                )
-                              : Row(
-                                  children: [
-                                    ArchiveCode(
-                                      '${animes.length.toString().padLeft(3, '0')} ENTRIES',
-                                    ),
-                                    const SizedBox(width: 9),
-                                    Expanded(
-                                      child: Divider(
-                                        height: 1,
-                                        thickness: ArchiveGeometry.dividerWidth,
-                                        color: tone.hairline,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              GenreSearchRow(pageState.keyword, (searchString) {
+                                _finishSearch(
+                                  ref
+                                      .read(genreControllerProvider.notifier)
+                                      .searchByKeyword(searchString),
+                                );
+                                FocusScope.of(context).unfocus();
+                              }),
+                              addVerticalSpace(12),
+                              _buildFilterBar(
+                                pageState,
+                                showFilterButton: !wide,
+                                viewMode: viewMode,
+                              ),
+                              addVerticalSpace(16),
+                              // 结果计数 + 发丝线；not ready 时换成不确定进度条（不断滑动）
+                              pageState.isLoading
+                                  ? const SizedBox(
+                                      height: 2,
+                                      child: LinearProgressIndicator(
+                                        minHeight: 2,
                                       ),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    SizedBox(
-                                      width: 3,
-                                      height: 3,
-                                      child: ColoredBox(color: tone.ink),
-                                    ),
-                                  ],
-                                ),
-                          addVerticalSpace(12),
-                          Expanded(
-                            child: wide
-                                ? Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: _buildResults(
-                                          pageState,
-                                          animes,
-                                          viewMode,
+                                    )
+                                  : Row(
+                                      children: [
+                                        ArchiveCode(
+                                          '${animes.length.toString().padLeft(3, '0')} ENTRIES',
                                         ),
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                          child: Divider(
+                                            height: 1,
+                                            thickness:
+                                                ArchiveGeometry.dividerWidth,
+                                            color: tone.hairline,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        SizedBox(
+                                          width: 3,
+                                          height: 3,
+                                          child: ColoredBox(color: tone.ink),
+                                        ),
+                                      ],
+                                    ),
+                              addVerticalSpace(12),
+                              Expanded(
+                                child: wide
+                                    ? Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: _buildResults(
+                                              pageState,
+                                              animes,
+                                              viewMode,
+                                            ),
+                                          ),
+                                          addHorizontalSpace(20),
+                                          SizedBox(
+                                            width: 242,
+                                            child: _buildGenreSection(
+                                              pageState,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : _buildResults(
+                                        pageState,
+                                        animes,
+                                        viewMode,
                                       ),
-                                      addHorizontalSpace(20),
-                                      SizedBox(
-                                        width: 242,
-                                        child: _buildGenreSection(pageState),
-                                      ),
-                                    ],
-                                  )
-                                : _buildResults(pageState, animes, viewMode),
+                              ),
+                              const SizedBox(height: 8),
+                              Divider(
+                                height: 1,
+                                thickness: ArchiveGeometry.dividerWidth,
+                                color: tone.hairline,
+                              ),
+                              // 分页器固定在页面底部（列表下方、分割线之后）
+                              if (animes.isNotEmpty)
+                                ArchiveFocusPager(
+                                  page: pageState.page,
+                                  totalPages:
+                                      (pageState.total / pageState.pageSize)
+                                          .ceil(),
+                                  onPageChanged: (int page) {
+                                    ref
+                                        .read(genreControllerProvider.notifier)
+                                        .setPage(page);
+                                  },
+                                ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Divider(
-                            height: 1,
-                            thickness: ArchiveGeometry.dividerWidth,
-                            color: tone.hairline,
-                          ),
-                          // 分页器固定在页面底部（列表下方、分割线之后）
-                          if (animes.isNotEmpty)
-                            ArchiveFocusPager(
-                              page: pageState.page,
-                              totalPages: (pageState.total / pageState.pageSize)
-                                  .ceil(),
-                              onPageChanged: (int page) {
-                                ref
-                                    .read(genreControllerProvider.notifier)
-                                    .setPage(page);
-                              },
+                          if (!wide)
+                            Positioned(
+                              right: 16,
+                              bottom: 64,
+                              child: ArchiveIconButton(
+                                icon: Icons.tune_rounded,
+                                label: '筛选',
+                                size: 44,
+                                iconSize: 22,
+                                onPressed: _openFilterSheet,
+                              ),
                             ),
                         ],
                       );
                     },
                   ),
                 ),
-              ),
-            ),
-          ),
-          const Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: FrostedHeader(
-              child: ArchiveMasthead(
-                title: '类型索引',
-                code: 'MOVIES / GENRE INDEX',
               ),
             ),
           ),
@@ -302,46 +321,33 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
     required AnimeViewMode viewMode,
   }) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                Text(
-                  '按',
-                  style: roboto.copyWith(fontSize: 13, color: textMuted),
-                ),
-                addHorizontalSpace(8),
-                for (final sort in Sorting.values) ...[
-                  _sortPill(
-                    label: _sortLabel(sort),
-                    active: pageState.selectedSort == sort,
-                    onTap: () => ref
-                        .read(genreControllerProvider.notifier)
-                        .setSort(sort),
-                  ),
-                ],
-              ],
-            ),
+        SizedBox(
+          width: 160,
+          child: ArchiveSortDrawer(
+            selected: pageState.selectedSort,
+            labelOf: _sortLabel,
+            onSelected: (sort) =>
+                ref.read(genreControllerProvider.notifier).setSort(sort),
           ),
         ),
-        if (showFilterButton) ...[
-          const SizedBox(width: 6),
-          ArchiveIconButton(
-            icon: Icons.tune_rounded,
-            label: '筛选',
-            size: 32,
-            iconSize: 16,
-            onPressed: _openFilterSheet,
+        const Spacer(),
+        // 右侧按钮组：固定高度和左侧触发器一致，内部垂直居中
+        SizedBox(
+          height: 32, // 和 ArchiveSortDrawer 触发器高度保持一致，按实际微调
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              for (final mode in const [
+                AnimeViewMode.list,
+                AnimeViewMode.detail,
+                AnimeViewMode.grid,
+              ]) ...[_viewButton(mode, viewMode), addHorizontalSpace(3)],
+            ],
           ),
-        ],
-        const SizedBox(width: 6),
-        for (final mode in const [
-          AnimeViewMode.list,
-          AnimeViewMode.detail,
-          AnimeViewMode.grid,
-        ]) ...[_viewButton(mode, viewMode), addHorizontalSpace(3)],
+        ),
       ],
     );
   }
@@ -385,6 +391,89 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
               color: active ? tone.surface : tone.muted,
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sortDropdown({
+    required Sorting selected,
+    required ValueChanged<Sorting> onSelected,
+  }) {
+    final tone = ArchiveTone.of(context);
+    return PopupMenuButton<Sorting>(
+      tooltip: '排序',
+      initialValue: selected,
+      onSelected: onSelected,
+      color: tone.milk,
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ArchiveGeometry.coverRadius),
+        side: BorderSide(
+          color: tone.hairline,
+          width: ArchiveGeometry.hairlineWidth,
+        ),
+      ),
+      itemBuilder: (context) => [
+        for (final sort in Sorting.values)
+          PopupMenuItem<Sorting>(
+            value: sort,
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 14,
+                  child: sort == selected
+                      ? Icon(Icons.check, size: 13, color: tone.ink)
+                      : null,
+                ),
+                Text(
+                  _sortLabel(sort),
+                  style: ArchiveType.body.copyWith(
+                    fontSize: 12,
+                    color: sort == selected ? tone.ink : tone.muted,
+                    fontWeight: sort == selected
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: ShapeDecoration(
+          color: tone.milk,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: tone.hairline,
+              width: ArchiveGeometry.hairlineWidth,
+            ),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '排序',
+              style: ArchiveType.code.copyWith(fontSize: 11, color: tone.muted),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              _sortLabel(selected),
+              style: ArchiveType.body.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: tone.ink,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.expand_more_rounded, size: 16, color: tone.muted),
+          ],
         ),
       ),
     );
