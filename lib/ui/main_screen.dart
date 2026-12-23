@@ -28,16 +28,16 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   /// 缓存页面，避免切换时反复重建（第 5 个是设置）
   late final List<Widget> _screens = const [
     HomeScreen(),
-    GenreScreen(),
     FavoriteScreen(),
+    GenreScreen(),
     GalleryScreen(),
     SettingsScreen(),
   ];
 
   static const _navDestinations = <NavigationDestination>[
     NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-    NavigationDestination(icon: Icon(Symbols.genres), label: 'Genre'),
     NavigationDestination(icon: Icon(Icons.favorite), label: 'Favorites'),
+    NavigationDestination(icon: Icon(Symbols.tag), label: 'Genre'),
     NavigationDestination(icon: Icon(Symbols.photo_library), label: 'Gallery'),
     NavigationDestination(
       icon: Icon(Icons.settings_outlined),
@@ -51,11 +51,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   /// 左侧导航轨的普通项；设置项不在这里，由 [_MainNavigationRail] 钉在底部
   static const _railDestinations = <NavigationRailDestination>[
     NavigationRailDestination(icon: Icon(Icons.home), label: Text('Home')),
-    NavigationRailDestination(icon: Icon(Icons.tag), label: Text('Genre')),
     NavigationRailDestination(
       icon: Icon(Icons.favorite),
       label: Text('Favorites'),
     ),
+    NavigationRailDestination(icon: Icon(Icons.tag), label: Text('Genre')),
     NavigationRailDestination(
       icon: Icon(Icons.photo_library_outlined),
       label: Text('Gallery'),
