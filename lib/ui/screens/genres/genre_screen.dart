@@ -5,6 +5,7 @@ import 'package:movies/data/models/anime.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/router/app_routes.dart';
 import 'package:movies/state/genre_controller.dart';
+import 'package:movies/state/genre_view_mode.dart';
 import 'package:movies/state/search_state.dart';
 import 'package:movies/ui/screens/genres/genre_search_row.dart';
 import 'package:movies/ui/screens/genres/genre_section.dart';
@@ -28,9 +29,6 @@ class GenreScreen extends ConsumerStatefulWidget {
 class _GenreScreenState extends ConsumerState<GenreScreen> {
   /// 已调度的跨页请求序号（避免重复 postFrame）
   int _lastRequestSeq = 0;
-
-  /// 列表展示模式
-  AnimeViewMode _viewMode = AnimeViewMode.detail;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +72,8 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
 
   Widget _genreBody(BuildContext context, GenrePageState pageState) {
     final tone = ArchiveTone.of(context);
+    // 列表展示模式：prefs 持久化（切换后重启保留）
+    final viewMode = ref.watch(genreViewModeProvider);
     final animes = _sortedForView(
       pageState.currentAnimeList,
       pageState.selectedSort,
@@ -109,7 +109,11 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                             FocusScope.of(context).unfocus();
                           }),
                           addVerticalSpace(14),
-                          _buildFilterBar(pageState, showFilterButton: !wide),
+                          _buildFilterBar(
+                            pageState,
+                            showFilterButton: !wide,
+                            viewMode: viewMode,
+                          ),
                           addVerticalSpace(16),
                           // 结果计数 + 发丝线；not ready 时换成不确定进度条（不断滑动）
                           pageState.isLoading
@@ -146,7 +150,11 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Expanded(
-                                        child: _buildResults(pageState, animes),
+                                        child: _buildResults(
+                                          pageState,
+                                          animes,
+                                          viewMode,
+                                        ),
                                       ),
                                       addHorizontalSpace(20),
                                       SizedBox(
@@ -155,7 +163,7 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                                       ),
                                     ],
                                   )
-                                : _buildResults(pageState, animes),
+                                : _buildResults(pageState, animes, viewMode),
                           ),
                           const SizedBox(height: 8),
                           Divider(
@@ -291,6 +299,7 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
   Widget _buildFilterBar(
     GenrePageState pageState, {
     required bool showFilterButton,
+    required AnimeViewMode viewMode,
   }) {
     return Row(
       children: [
@@ -332,7 +341,7 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
           AnimeViewMode.list,
           AnimeViewMode.detail,
           AnimeViewMode.grid,
-        ]) ...[_viewButton(mode), addHorizontalSpace(3)],
+        ]) ...[_viewButton(mode, viewMode), addHorizontalSpace(3)],
       ],
     );
   }
@@ -381,14 +390,14 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
     );
   }
 
-  Widget _viewButton(AnimeViewMode mode) {
+  Widget _viewButton(AnimeViewMode mode, AnimeViewMode viewMode) {
     final tone = ArchiveTone.of(context);
-    final active = _viewMode == mode;
+    final active = viewMode == mode;
     return Material(
       color: active ? tone.ink : Colors.transparent,
       borderRadius: BorderRadius.circular(ArchiveGeometry.coverRadius),
       child: InkWell(
-        onTap: () => setState(() => _viewMode = mode),
+        onTap: () => ref.read(genreViewModeProvider.notifier).setMode(mode),
         borderRadius: BorderRadius.circular(ArchiveGeometry.coverRadius),
         hoverColor: tone.raisedHigh,
         child: SizedBox(
@@ -460,7 +469,11 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
   }
 
   /// 左侧结果区
-  Widget _buildResults(GenrePageState pageState, List<Anime> animes) {
+  Widget _buildResults(
+    GenrePageState pageState,
+    List<Anime> animes,
+    AnimeViewMode viewMode,
+  ) {
     if (animes.isEmpty) {
       final filtered =
           pageState.keyword.trim().isNotEmpty ||
@@ -485,7 +498,7 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
               AnimeDetailRoute(animeId: animeId, heroTag: heroTag),
             );
           },
-          viewMode: _viewMode,
+          viewMode: viewMode,
         ),
       ],
     );

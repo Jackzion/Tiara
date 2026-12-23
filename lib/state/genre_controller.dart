@@ -10,6 +10,12 @@ part 'genre_controller.g.dart';
 /// 选中类型存储键
 const String genreStringKey = 'GenreKey';
 
+/// 排序方式存储键（存 Sorting.index）
+const String genreSortKey = 'GenreSort';
+
+/// 类型 tab 存储键（存 SubjectTypeFilter.name）
+const String genreTypeFilterKey = 'GenreTypeFilter';
+
 /// Genre 页 tab（ALL 不限 type / Book 书籍 / Anime 动画）→ 映射为 Bangumi types
 enum SubjectTypeFilter {
   all('ALL', []), // 空列表 = 不写 filter.type，不限类型
@@ -130,7 +136,46 @@ class GenreController extends _$GenreController {
     final genreStates = [
       for (final genre in genres) GenreState(genre: genre, isSelected: false),
     ];
-    return GenrePageState(genreStates: await _restoreSelected(genreStates));
+    final prefs = await ref.read(prefsProvider.future);
+    return GenrePageState(
+      genreStates: await _restoreSelected(genreStates),
+      selectedSort: _parseSort(prefs.getInt(genreSortKey)),
+      typeFilter: _parseTypeFilter(prefs.getString(genreTypeFilterKey)),
+    );
+  }
+
+  /// 解析持久化的排序下标；越界 / 缺省回退 A-Z
+  Sorting _parseSort(int? raw) {
+    if (raw == null || raw < 0 || raw >= Sorting.values.length) {
+      return Sorting.aToz;
+    }
+    return Sorting.values[raw];
+  }
+
+  /// 解析持久化的类型 tab；缺省 / 非法值回退 ALL
+  SubjectTypeFilter _parseTypeFilter(String? raw) {
+    for (final filter in SubjectTypeFilter.values) {
+      if (filter.name == raw) return filter;
+    }
+    return SubjectTypeFilter.all;
+  }
+
+  Future<void> _saveSort(Sorting sorting) async {
+    try {
+      final prefs = await ref.read(prefsProvider.future);
+      await prefs.setInt(genreSortKey, sorting.index);
+    } catch (_) {
+      // 持久化失败不影响本次切换
+    }
+  }
+
+  Future<void> _saveTypeFilter(SubjectTypeFilter filter) async {
+    try {
+      final prefs = await ref.read(prefsProvider.future);
+      await prefs.setString(genreTypeFilterKey, filter.name);
+    } catch (_) {
+      // 持久化失败不影响本次切换
+    }
   }
 
   /// 从本地存储恢复选中状态（只改 isSelected，不重建列表）
@@ -194,6 +239,7 @@ class GenreController extends _$GenreController {
 
   Future<bool> setTypeFilter(SubjectTypeFilter filter) async {
     state = AsyncData(state.value!.copyWith(typeFilter: filter, page: 0));
+    await _saveTypeFilter(filter);
     return search();
   }
 
@@ -246,6 +292,7 @@ class GenreController extends _$GenreController {
         page: needsSearch ? 0 : current.page,
       ),
     );
+    await _saveSort(sorting);
     if (!needsSearch) {
       return false;
     }

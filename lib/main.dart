@@ -13,6 +13,7 @@ import 'package:movies/providers.dart';
 import 'package:movies/services/comic_source/comic_rule_catalog.dart';
 import 'package:movies/services/follow/follow_providers.dart';
 import 'package:movies/services/gallery/gallery_providers.dart';
+import 'package:movies/state/genre_view_mode.dart';
 import 'package:movies/state/theme_mode.dart';
 import 'package:movies/ui/search/global_search_scope.dart';
 import 'package:movies/ui/theme/theme.dart';
@@ -92,15 +93,21 @@ void main() async {
     debugPrint('WebView2 available: $ok');
   }
 
-  // 主题模式：预先读一次 prefs 作为初始值，避免首帧闪一下浅色
+  // 主题模式 / 类型页展示模式：预先读一次 prefs 作为初始值，避免首帧闪一下默认值
   final sharedPrefs = await SharedPreferences.getInstance();
   final seedThemeMode = parseThemeMode(
     sharedPrefs.getString(themeModePrefsKey),
   );
+  final seedGenreViewMode = parseAnimeViewMode(
+    sharedPrefs.getString(genreViewModePrefsKey),
+  );
 
   runApp(
     ProviderScope(
-      overrides: [themeModeSeedProvider.overrideWithValue(seedThemeMode)],
+      overrides: [
+        themeModeSeedProvider.overrideWithValue(seedThemeMode),
+        genreViewModeSeedProvider.overrideWithValue(seedGenreViewMode),
+      ],
       child: const MainApp(),
     ),
   );

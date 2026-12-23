@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:movies/data/database/models/gallery_models.dart';
 import 'package:movies/data/repositories/gallery_repository.dart';
+import 'package:movies/providers.dart';
 import 'package:movies/services/gallery/gallery_providers.dart';
 import 'package:movies/ui/screens/gallery/gallery_grid.dart';
 import 'package:movies/ui/screens/gallery/gallery_preview.dart';
@@ -17,6 +18,9 @@ import 'package:movies/ui/widgets/not_ready.dart';
 import 'package:movies/ui/widgets/toast/toast_controller.dart';
 import 'package:movies/ui/widgets/toast/toast_scope.dart';
 import 'package:movies/utils/utils.dart';
+
+/// 网格 / 列表视图偏好（prefs 持久化）
+const String galleryGridPrefsKey = 'gallery_grid';
 
 /// 图库页（第 4 个导航 tab）
 ///
@@ -56,6 +60,32 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   void initState() {
     super.initState();
     _bootstrap();
+    _loadViewMode();
+  }
+
+  /// 恢复网格 / 列表偏好
+  Future<void> _loadViewMode() async {
+    try {
+      final prefs = await ref.read(prefsProvider.future);
+      final raw = prefs.getString(galleryGridPrefsKey);
+      if (!mounted || raw == null) return;
+      setState(() => _grid = raw != 'list');
+    } catch (_) {
+      // 读取失败沿用默认网格
+    }
+  }
+
+  /// 切换网格 / 列表并持久化
+  void _setGrid(bool grid) {
+    if (_grid == grid) return;
+    setState(() => _grid = grid);
+    ref
+        .read(prefsProvider.future)
+        .then(
+          (prefs) =>
+              prefs.setString(galleryGridPrefsKey, grid ? 'grid' : 'list'),
+        )
+        .catchError((Object _) {});
   }
 
   @override
@@ -592,10 +622,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           color: tone.muted,
         ),
         const Spacer(),
-        _ViewToggle(
-          grid: _grid,
-          onChanged: (grid) => setState(() => _grid = grid),
-        ),
+        _ViewToggle(grid: _grid, onChanged: _setGrid),
       ],
     );
   }
