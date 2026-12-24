@@ -32,8 +32,8 @@ class BangumiHostClient {
     this.invalidResponse,
     Dio? officialDio,
     Dio? mirrorDio,
-    Duration mirrorConnectTimeout = const Duration(seconds: 4),
-    Duration mirrorReceiveTimeout = const Duration(seconds: 8),
+    Duration mirrorConnectTimeout = const Duration(seconds: 6),
+    Duration mirrorReceiveTimeout = const Duration(seconds: 15),
   }) : hosts = normalizeHosts(hosts),
        officialHosts = {
          for (final host in officialHosts) _trimHost(host),
