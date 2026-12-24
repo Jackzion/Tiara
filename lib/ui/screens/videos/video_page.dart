@@ -69,6 +69,12 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   /// 是否正片模式（有 playContext 且 rule 不为 null）
   bool get _isOnlinePlay => widget.playContext?.rule != null;
 
+  /// 被其它页面盖住（如点顶栏作品档案）时主动暂停，回来再恢复，
+  bool _pausedByCover = false;
+
+  /// 横屏选集弹层打开中：弹层不是全屏页面，不应触发暂停
+  bool _episodeSheetOpen = false;
+
   /// 作品编号：优先播放上下文，其次详情；顶栏右上角跳详情用
   int? get _animeId {
     final playId = widget.playContext?.animeId;
@@ -210,6 +216,39 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     });
   }
 
+  /// 路由被盖住 / 恢复时的暂停与续播。
+  void _syncPausedByCover(bool covered) {
+    if (!mounted || _controller.isDisposed) return;
+    if (covered) {
+      if (_controller.isFullScreen || _episodeSheetOpen) return;
+      if (_pausedByCover || !_controller.isEngineReady) return;
+      if (_controller.isPlaying() != true) return;
+      _pausedByCover = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _controller.isDisposed || !_controller.isEngineReady) {
+          return;
+        }
+        unawaited(
+          _controller.pause().catchError((Object e) {
+            debugPrint('[Play] pause on cover failed: $e');
+          }),
+        );
+      });
+    } else if (_pausedByCover) {
+      _pausedByCover = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _controller.isDisposed || !_controller.isEngineReady) {
+          return;
+        }
+        unawaited(
+          _controller.play().catchError((Object e) {
+            debugPrint('[Play] resume after cover failed: $e');
+          }),
+        );
+      });
+    }
+  }
+
   @override
   void dispose() {
     // 离开播放页：作废在途取流，避免后台继续写状态
@@ -263,6 +302,10 @@ class _VideoPageState extends ConsumerState<VideoPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 依赖 ModalRoute：被别的路由盖住 / 回到本页时会触发重建
+    final route = ModalRoute.of(context);
+    if (route != null) _syncPausedByCover(!route.isCurrent);
+
     final play = widget.playContext;
     return Scaffold(
       appBar: AppBar(
@@ -457,55 +500,60 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   /// 手机横屏下的选集弹层
   Future<void> _openEpisodeSheet(PlayContext play) async {
     final tone = ArchiveTone.of(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: tone.surface,
-      builder: (sheetContext) {
-        final height = MediaQuery.sizeOf(sheetContext).height * 0.72;
-        return StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            return SafeArea(
-              top: false,
-              child: SizedBox(
-                height: height,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '线路与分集',
-                              style: ArchiveType.section.copyWith(
-                                color: tone.ink,
+    _episodeSheetOpen = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: tone.surface,
+        builder: (sheetContext) {
+          final height = MediaQuery.sizeOf(sheetContext).height * 0.72;
+          return StatefulBuilder(
+            builder: (sheetContext, setSheetState) {
+              return SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: height,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '线路与分集',
+                                style: ArchiveType.section.copyWith(
+                                  color: tone.ink,
+                                ),
                               ),
                             ),
-                          ),
-                          IconButton(
-                            tooltip: '关闭',
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () =>
-                                Navigator.of(sheetContext).maybePop(),
-                          ),
-                        ],
-                      ),
-                      Expanded(
-                        child: _buildEpisodePanel(
-                          play,
-                          onChanged: () => setSheetState(() {}),
+                            IconButton(
+                              tooltip: '关闭',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () =>
+                                  Navigator.of(sheetContext).maybePop(),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        Expanded(
+                          child: _buildEpisodePanel(
+                            play,
+                            onChanged: () => setSheetState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
-        );
-      },
-    );
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      _episodeSheetOpen = false;
+    }
   }
 
   Widget _buildEpisodePanel(PlayContext play, {VoidCallback? onChanged}) {

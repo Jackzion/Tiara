@@ -52,7 +52,8 @@ class AppRouter extends RootStackRouter {
     CustomRoute(
       path: '/video',
       page: VideoPageRoute.page,
-      maintainState: false,
+      // 保留路由，避免被 notOpaque 路由覆盖导致 controller dispose
+      maintainState: true,
       transitionsBuilder: TransitionsBuilders.slideLeftWithFade,
       duration: const Duration(milliseconds: 500),
     ),
