@@ -2,35 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/utils/utils.dart';
 
-class ArchiveSortDrawer extends StatefulWidget {
+class ArchiveSortDrawer<T> extends StatefulWidget {
   const ArchiveSortDrawer({
     super.key,
     required this.selected,
+    required this.values,
     required this.labelOf,
     required this.onSelected,
+    this.title = '排序',
   });
 
-  final Sorting selected;
-  final String Function(Sorting) labelOf;
-  final ValueChanged<Sorting> onSelected;
+  final T selected;
+  final List<T> values;
+  final String Function(T) labelOf;
+  final ValueChanged<T> onSelected;
+  final String title;
 
   @override
-  State<ArchiveSortDrawer> createState() => _ArchiveSortDrawerState();
+  State<ArchiveSortDrawer<T>> createState() => _ArchiveSortDrawerState<T>();
 }
 
-class _ArchiveSortDrawerState extends State<ArchiveSortDrawer> {
+class _ArchiveSortDrawerState<T> extends State<ArchiveSortDrawer<T>> {
   bool _open = false;
 
   @override
   Widget build(BuildContext context) {
     final tone = ArchiveTone.of(context);
-    final values = Sorting.values;
+    final values = widget.values;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 抽屉缝 + 当前标签
         InkWell(
           onTap: () => setState(() => _open = !_open),
           borderRadius: BorderRadius.circular(4),
@@ -48,7 +51,7 @@ class _ArchiveSortDrawerState extends State<ArchiveSortDrawer> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '排序',
+                  widget.title,
                   style: ArchiveType.code.copyWith(
                     fontSize: 11,
                     color: tone.muted,
@@ -73,8 +76,6 @@ class _ArchiveSortDrawerState extends State<ArchiveSortDrawer> {
             ),
           ),
         ),
-
-        // 展开的内联分隔卡
         AnimatedSize(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
@@ -96,7 +97,7 @@ class _ArchiveSortDrawerState extends State<ArchiveSortDrawer> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (var i = 0; i < values.length; i++) ...[
-                        _drawerItem(tone: tone, index: i + 1, sort: values[i]),
+                        _drawerItem(tone: tone, index: i + 1, value: values[i]),
                         if (i != values.length - 1)
                           Divider(
                             height: 1,
@@ -116,12 +117,12 @@ class _ArchiveSortDrawerState extends State<ArchiveSortDrawer> {
   Widget _drawerItem({
     required ArchiveTone tone,
     required int index,
-    required Sorting sort,
+    required T value,
   }) {
-    final active = widget.selected == sort;
+    final active = widget.selected == value;
     return InkWell(
       onTap: () {
-        widget.onSelected(sort);
+        widget.onSelected(value);
         setState(() => _open = false);
       },
       child: Container(
@@ -141,7 +142,7 @@ class _ArchiveSortDrawerState extends State<ArchiveSortDrawer> {
             ),
             Expanded(
               child: Text(
-                widget.labelOf(sort),
+                widget.labelOf(value),
                 style: ArchiveType.body.copyWith(
                   fontSize: 12,
                   fontWeight: active ? FontWeight.w600 : FontWeight.w400,

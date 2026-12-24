@@ -13,6 +13,7 @@ import 'package:movies/services/video_source/video_source.dart';
 import 'package:movies/services/video_source/webview_video_source_service.dart';
 import 'package:movies/services/video_source/youtube_stream_service.dart';
 import 'package:movies/ui/theme/theme.dart';
+import 'package:movies/ui/widgets/archive/archive_sort_drawer.dart';
 import 'package:movies/ui/widgets/archive/archive_work_link.dart';
 import 'package:movies/utils/utils.dart';
 import 'package:window_manager/window_manager.dart';
@@ -566,22 +567,16 @@ class _VideoPageState extends ConsumerState<VideoPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('线路', style: body2Bold.copyWith(color: tone.ink)),
-            addVerticalSpace(8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (var i = 0; i < play.roads.length; i++)
-                  ChoiceChip(
-                    label: Text(play.roads[i].name),
-                    selected: i == _roadIndex,
-                    onSelected: (_) {
-                      _changeEpisode(i, 0);
-                      onChanged?.call();
-                    },
-                  ),
-              ],
+            ArchiveSortDrawer<int>(
+              title: '线路',
+              selected: _roadIndex,
+              values: [for (var i = 0; i < play.roads.length; i++) i],
+              labelOf: (i) => play.roads[i].name,
+              onSelected: (i) {
+                if (i == _roadIndex) return;
+                _changeEpisode(i, 0);
+                onChanged?.call();
+              },
             ),
             addVerticalSpace(12),
             Text('分集', style: body2Bold.copyWith(color: tone.ink)),

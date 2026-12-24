@@ -325,8 +325,9 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
       children: [
         SizedBox(
           width: 160,
-          child: ArchiveSortDrawer(
+          child: ArchiveSortDrawer<Sorting>(
             selected: pageState.selectedSort,
+            values: Sorting.values,
             labelOf: _sortLabel,
             onSelected: (sort) =>
                 ref.read(genreControllerProvider.notifier).setSort(sort),
