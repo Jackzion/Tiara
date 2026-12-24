@@ -84,6 +84,10 @@ dependencies:
   window_manager: ^0.3.8
   bitsdojo_window: ^0.1.6
   flutter_inappwebview: 6.0.0
+  # 应用内更新：版本检查走 GitHub Releases API（lib/services/update/），
+  # Android 的 APK 下载 / 校验 / 安装用 upgrade_kit，桌面端用 Dart 自行下载并拉起安装包
+  package_info_plus: ^9.0.1
+  upgrade_kit: ^1.0.1
 
 dev_dependencies:
   flutter_test:

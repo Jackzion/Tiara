@@ -65,6 +65,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.7.0"
+  asn1lib:
+    dependency: transitive
+    description:
+      name: asn1lib
+      sha256: ee77cac69a65f809e24c902f68c0e7c733312d301b367cc698cc3aed8b6c884a
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.6.9"
   async:
     dependency: transitive
     description:
@@ -473,6 +481,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "0.3.1"
+  encrypt:
+    dependency: transitive
+    description:
+      name: encrypt
+      sha256: "62d9aa4670cc2a8798bab89b39fc71b6dfbacf615de6cf5001fb39f7e4a996a2"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "5.0.3"
   expressions:
     dependency: transitive
     description:
@@ -797,6 +813,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.0.0"
+  js:
+    dependency: transitive
+    description:
+      name: js
+      sha256: "53385261521cc4a0c4658fd0ad07a7d14591cf8fc33abbceae306ddb974888dc"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "0.7.2"
   json_annotation:
     dependency: "direct main"
     description:
@@ -974,7 +998,7 @@ packages:
     source: hosted
     version: "3.0.0"
   package_info_plus:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: package_info_plus
       sha256: "468c26b4254ab01979fa5e4a98cb343ea3631b9acee6f21028997419a80e1a20"
@@ -1069,6 +1093,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.1.8"
+  pointycastle:
+    dependency: transitive
+    description:
+      name: pointycastle
+      sha256: "4be0097fcf3fd3e8449e53730c631200ebc7b88016acecab2b0da2f0149222fe"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "3.9.1"
   pool:
     dependency: transitive
     description:
@@ -1458,6 +1490,46 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.1.9"
+  upgrade_kit:
+    dependency: "direct main"
+    description:
+      name: upgrade_kit
+      sha256: "9bcd0880dbe30547eaa6ac9db89b481a75b6c718369320809ce557ff04e79066"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.0.1"
+  upgrade_kit_android:
+    dependency: transitive
+    description:
+      name: upgrade_kit_android
+      sha256: "16c2638d830d151583abd303e160ce03928f8bb5b6f11e2bf7f070b4e9c387e2"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.0.1"
+  upgrade_kit_ios:
+    dependency: transitive
+    description:
+      name: upgrade_kit_ios
+      sha256: "4e11301966cab4275afbc2d0548dfa316a7409f0d95785e0e55eb61c655e246e"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.0.1"
+  upgrade_kit_ohos:
+    dependency: transitive
+    description:
+      name: upgrade_kit_ohos
+      sha256: "91608c1628b2a7ecdcdf7eb2e1ac53ab827eb4ff681c436ab59af35f2ecaf0e9"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.0.1"
+  upgrade_kit_platform_interface:
+    dependency: transitive
+    description:
+      name: upgrade_kit_platform_interface
+      sha256: fb91c155d2cd28c0c42cd864efbfb5aa77a7969eb2d8506b9a468813adb707a7
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.0.1"
   uuid:
     dependency: transitive
     description:
