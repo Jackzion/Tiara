@@ -15,8 +15,6 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 /// 解析与后续播放必须走同一条出口（见 [SystemProxy]）。
 class YoutubeStreamService {
   /// 从 YouTube videoId（或 watch 短链/完整 URL）解析可播直链。
-  ///
-  /// 优先 muxed（音画一体，media_kit 可直接播）；无 muxed 时退 HLS。
   Future<VideoSource> resolve(String videoIdOrUrl) async {
     final id = extractVideoId(videoIdOrUrl);
     if (id.isEmpty) {

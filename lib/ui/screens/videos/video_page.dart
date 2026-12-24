@@ -1,7 +1,8 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:auto_route/auto_route.dart';
+import 'package:better_player/better_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,13 +14,13 @@ import 'package:movies/services/video_source/webview_video_source_service.dart';
 import 'package:movies/services/video_source/youtube_stream_service.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/archive/archive_work_link.dart';
-import 'package:movies/utils/system_proxy.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 import 'package:movies/utils/utils.dart';
+import 'package:window_manager/window_manager.dart';
 
-/// 视频播放页面
-/// 使用 media_kit 播放预告片视频，支持播放控制
+/// 使用 better_player 播放预告片 / 正片：
+/// - Android: Media3 / ExoPlayer
+/// - Windows / Linux: 内置 libmpv
+/// - iOS / macOS: AVPlayer
 @RoutePage(name: 'VideoPageRoute')
 class VideoPage extends ConsumerStatefulWidget {
   /// 视频 ID 或播放地址 - youtube tiler
@@ -40,31 +41,12 @@ class VideoPage extends ConsumerStatefulWidget {
   ConsumerState<VideoPage> createState() => _VideoPageState();
 }
 
-class _VideoPageState extends ConsumerState<VideoPage>
-    with WidgetsBindingObserver {
-  late Player player;
-  late VideoController controller;
+class _VideoPageState extends ConsumerState<VideoPage> {
+  /// 播放器控制器。autoDispose 设为 false：由本页 dispose 时手动 forceDispose，
+  late BetterPlayerController _controller;
 
-  /// 播放器代次：Android surface 被系统回收且无法自愈时重建 Player，
-  /// 递增后作为 Video 的 key 让渲染子树干净重建
-  int _playerGeneration = 0;
-
-  /// 最近一次打开的媒体（surface 恢复后重开用）
-  Media? _lastMedia;
-
-  StreamSubscription<String>? _playerErrorSub;
-
-  /// AndroidVideoController.wid：0 表示原生 surface 已被回收
-  ValueNotifier<int?>? _widNotifier;
-  Timer? _surfaceCheckTimer;
-  bool _recoveringSurface = false;
-  bool _disposed = false;
-  AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
-
-  /// 全屏状态（App 自己控制，不走 media_kit 的 fullscreen 路由）
-  /// media_kit 的 fullscreen 会 push 第二个 Video 共用同一个 controller，
-  /// 且 Android 上旋转 + 沉浸式会让系统回收 surface（wid=0）导致黑屏
-  bool _isFullscreen = false;
+  /// 播放器 widget 的稳定 key：竖屏/横屏布局切换时保持同一 State
+  final GlobalKey _playerKey = GlobalKey();
 
   /// YouTube PV 取流（youtube_explode）
   final YoutubeStreamService _youtubeService = YoutubeStreamService();
@@ -97,13 +79,75 @@ class _VideoPageState extends ConsumerState<VideoPage>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _lifecycleState =
-        WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
-    // 直接用 media_kit,Windows desktop 上最稳的视频方案
-    // (pod_player 就是包了一层 media_kit,直接用更可控)
-    _createPlayer();
+    _controller = _createController();
+    _controller.addEventsListener(_onPlayerEvent);
+    _startPlayback();
+  }
 
+  BetterPlayerController _createController() {
+    return BetterPlayerController(
+      PlayerConfiguration(
+        autoPlay: true,
+        fit: BoxFit.contain,
+        // 后台暂停 / 回前台恢复
+        handleLifecycle: true,
+        // 全屏按视频比例自适应（16:9 视频在超宽屏上不会拉伸）
+        autoDetectFullscreenAspectRatio: true,
+        // 全屏时按视频比例决定横竖屏：竖屏视频（<1）保持竖屏，其余转横屏
+        autoDetectFullscreenDeviceOrientation: true,
+        // 禁止 BetterPlayer widget 自己销毁 controller，统一由本页 dispose 负责
+        autoDispose: false,
+        // 全屏路由会盖住原 widget，默认行为会在不可见时暂停，
+        // 这里交给 handleLifecycle 管生命周期，忽略可见性变化
+        playerVisibilityChangedBehavior: (_) {},
+        // 全屏路由走与我们相同的 App 主题（原实现用 package:material_ui 的 Scaffold，
+        // 其 Theme/Material 祖先与 App 的 Flutter 3.47 Theme 不匹配，部分机型上会触发重建）
+        routePageBuilder: (context, animation, secondaryAnimation, provider) {
+          return Scaffold(
+            backgroundColor: Colors.black,
+            resizeToAvoidBottomInset: false,
+            body: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light,
+              child: SizedBox.expand(child: provider),
+            ),
+          );
+        },
+        controlsConfiguration: const PlayerControlsConfiguration(
+          controlBarColor: Color(0x99000000),
+          backgroundColor: Colors.black,
+          textColor: Colors.white,
+          iconsColor: Colors.white,
+          loadingColor: Colors.white,
+          progressBarPlayedColor: ArchivePalette.error,
+          progressBarHandleColor: ArchivePalette.error,
+          progressBarBufferedColor: Color(0x66FFFFFF),
+          progressBarBackgroundColor: Color(0x3DFFFFFF),
+          overflowMenuIconsColor: ArchivePalette.ink,
+          overflowModalColor: ArchivePalette.surface,
+          overflowModalTextColor: ArchivePalette.ink,
+          enableProgressBar: true,
+          enableProgressBarDrag: true,
+          enableProgressText: true,
+          enablePlayPause: true,
+          enableReplay: true,
+          enableSkips: true,
+          enableMute: true,
+          enableFullscreen: true,
+          enableOverflowMenu: true,
+          enablePlaybackSpeed: true,
+          // 正片流没有字幕 / 多清晰度 / 音轨，Android 清单也没开画中画
+          enableSubtitles: false,
+          enableQualities: false,
+          enableAudioTracks: false,
+          enablePip: false,
+          enableAirPlay: false,
+          playbackSpeeds: [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0],
+        ),
+      ),
+    );
+  }
+
+  void _startPlayback() {
     final play = widget.playContext;
     if (_isOnlinePlay) {
       final indices = play?.resolveStartIndices();
@@ -118,7 +162,7 @@ class _VideoPageState extends ConsumerState<VideoPage>
         unawaited(_playEpisode());
       });
     } else {
-      // 预告 / PV：youtube_explode 取流 → media_kit
+      // 预告 / PV：youtube_explode 取流 → better_player
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         unawaited(_playTrailer());
@@ -126,139 +170,58 @@ class _VideoPageState extends ConsumerState<VideoPage>
     }
   }
 
-  /// 创建 Player + VideoController，并挂上错误监听与 Android surface 监听
-  void _createPlayer() {
-    final p = Player(
-      configuration: const PlayerConfiguration(
-        // 默认 32MB；流媒体 16MB 足够，省一大截 mpv 缓冲
-        bufferSize: 16 << 20,
-      ),
-    );
-    final c = VideoController(p);
-    player = p;
-    controller = c;
+  void _onPlayerEvent(PlayerEvent event) {
+    switch (event.betterPlayerEventType) {
+      case PlayerEventType.exception:
+        final error = event.parameters?['exception'];
+        debugPrint('[Play] exception => $error');
+        if (mounted) {
+          setState(() {
+            _resolving = false;
+            _playError = '视频播放失败：$error';
+          });
+        }
+      case PlayerEventType.initialized:
+        if (_resolving && mounted) {
+          setState(() => _resolving = false);
+        }
+      case PlayerEventType.openFullscreen:
+        // 桌面端 better_player 只推全屏路由，不会把原生窗口切全屏，这里补上
+        if (isDesktop()) {
+          unawaited(windowManager.setFullScreen(true));
+        }
+      case PlayerEventType.hideFullscreen:
+        if (isDesktop()) {
+          unawaited(windowManager.setFullScreen(false));
+        } else {
+          _restoreEdgeToEdgeAfterFullscreen();
+        }
+      default:
+        break;
+    }
+  }
 
-    _playerErrorSub?.cancel();
-    // 接住播放错误,避免卡死 UI
-    _playerErrorSub = p.stream.error.listen((String error) {
-      debugPrint('Player error: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('视频错误: $error')));
-      }
+  /// better_player 退出全屏后会把系统栏切回 manual + 全部 overlay，
+  /// 延迟一点（等它的路由 pop 完成）再恢复 App 的 edgeToEdge
+  void _restoreEdgeToEdgeAfterFullscreen() {
+    Future<void>.delayed(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     });
-
-    unawaited(_bindAndroidSurface(c));
-  }
-
-  /// 监听 AndroidVideoController.wid：surface 被回收时会变成 0
-  Future<void> _bindAndroidSurface(VideoController c) async {
-    if (!Platform.isAndroid) return;
-    try {
-      final platform = await c.platform.future;
-      if (_disposed || controller != c) return;
-      // AndroidVideoController.wid 没有从 media_kit_video 公开导出，动态取
-      final wid = (platform as dynamic).wid;
-      if (wid is! ValueNotifier<int?>) return;
-      _widNotifier?.removeListener(_onWidChanged);
-      _widNotifier = wid;
-      wid.addListener(_onWidChanged);
-    } catch (e) {
-      debugPrint('[Play] bind android surface listener failed: $e');
-    }
-  }
-
-  void _detachAndroidSurface() {
-    _widNotifier?.removeListener(_onWidChanged);
-    _widNotifier = null;
-    _surfaceCheckTimer?.cancel();
-    _surfaceCheckTimer = null;
-  }
-
-  void _onWidChanged() {
-    final wid = _widNotifier?.value;
-    if (wid == null || wid != 0) {
-      // surface 可用（或刚创建），取消待执行的兜底恢复
-      _surfaceCheckTimer?.cancel();
-      _surfaceCheckTimer = null;
-      return;
-    }
-    debugPrint('[Play] Android surface 被回收 (wid=0)');
-    _surfaceCheckTimer?.cancel();
-    _surfaceCheckTimer = Timer(const Duration(milliseconds: 1500), () {
-      if (_disposed || !mounted) return;
-      if (_widNotifier?.value != 0) return;
-      if (_lifecycleState != AppLifecycleState.resumed) return;
-      unawaited(_recoverAndroidSurface());
-    });
-  }
-
-  /// 原生 surface 被回收且没有随 onResume 恢复时，重建 Player 重新拿 surface
-  Future<void> _recoverAndroidSurface() async {
-    if (_recoveringSurface || _disposed) return;
-    _recoveringSurface = true;
-    debugPrint('[Play] Android surface 未恢复，重建播放器');
-    final media = _lastMedia;
-    final position = player.state.position;
-    final wasPlaying = player.state.playing;
-    final old = player;
-    _detachAndroidSurface();
-    try {
-      await old.dispose();
-    } catch (e) {
-      debugPrint('[Play] dispose old player failed: $e');
-    }
-    if (_disposed || !mounted) {
-      _recoveringSurface = false;
-      return;
-    }
-    setState(() {
-      _playerGeneration++;
-      _createPlayer();
-    });
-    _recoveringSurface = false;
-    if (media == null) return;
-    try {
-      // 等新 controller 完成原生注册后再开流
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      if (_disposed) return;
-      await player.open(media, play: wasPlaying);
-      if (position > const Duration(seconds: 1)) {
-        await player.seek(position);
-      }
-    } catch (e) {
-      debugPrint('[Play] 重建后重开媒体失败: $e');
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _lifecycleState = state;
-    if (state == AppLifecycleState.resumed) {
-      // 回前台：若 surface 仍是被回收状态，交给兜底恢复
-      _onWidChanged();
-    }
   }
 
   @override
   void dispose() {
-    _disposed = true;
-    WidgetsBinding.instance.removeObserver(this);
-    _detachAndroidSurface();
-    _playerErrorSub?.cancel();
-    if (_isFullscreen) {
-      _isFullscreen = false;
-      unawaited(_restoreSystemUi());
-    }
     // 离开播放页：作废在途取流，避免后台继续写状态
     // 注意：dispose 时 widget 已 deactivate，不能用 ref
     _webviewService?.cancel();
-    player.dispose();
+    _controller.removeEventsListener(_onPlayerEvent);
+    // autoDispose=false，必须 forceDispose 才会真正释放 ExoPlayer / mpv
+    _controller.dispose(forceDispose: true);
     super.dispose();
   }
 
-  /// 预告片：YouTube videoId → 直链 → media_kit
+  /// 预告片：YouTube videoId → 直链 → better_player
   Future<void> _playTrailer() async {
     final idOrUrl = widget.animeVideo.isNotEmpty
         ? widget.animeVideo
@@ -276,28 +239,17 @@ class _VideoPageState extends ConsumerState<VideoPage>
     try {
       final source = await _youtubeService.resolve(idOrUrl);
       debugPrint('[Play] trailer resolved => ${source.url}');
-      if (!mounted) return;
+      if (!mounted || _controller.isDisposed) return;
 
-      // 直链签名绑出口 IP：mpv 与解析走同一系统代理
-      final proxy = SystemProxy.resolveMpvHttpProxy();
-      if (proxy != null) {
-        try {
-          final native = player.platform;
-          if (native is NativePlayer) {
-            await native.setProperty('http-proxy', proxy);
-          }
-        } catch (e) {
-          debugPrint('[Play] set http-proxy failed: $e');
-        }
-      }
-
-      final media = Media(
-        source.url,
-        httpHeaders: YoutubeStreamService.playbackHeaders,
+      // 系统代理下直链出口 IP 是否一致需要实测；解析走 Dart HTTP（已走系统代理）
+      await _controller.setupDataSource(
+        PlayerDataSource(
+          DataSourceType.network,
+          source.url,
+          headers: YoutubeStreamService.playbackHeaders,
+        ),
       );
-      _lastMedia = media;
-      await player.open(media, play: true);
-      if (!mounted) return;
+      if (!mounted || _controller.isDisposed) return;
       setState(() => _resolving = false);
     } catch (e) {
       debugPrint('[Play] trailer failed: $e');
@@ -312,71 +264,27 @@ class _VideoPageState extends ConsumerState<VideoPage>
   @override
   Widget build(BuildContext context) {
     final play = widget.playContext;
-    final online = play?.rule != null;
-    final scaffold = Scaffold(
-      backgroundColor: _isFullscreen ? Colors.black : null,
-      appBar: _isFullscreen ? null : _buildAppBar(play),
-      body: _isFullscreen
-          ? (online ? _buildPlayer(play!) : _buildTrailerBody())
-          : (online ? _buildOnlineBody(play!) : _buildTrailerBody()),
-    );
-    if (!_isFullscreen) return scaffold;
-    // 全屏时系统返回键先退出全屏
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_toggleFullscreen());
-      },
-      child: scaffold,
-    );
-  }
-
-  PreferredSizeWidget _buildAppBar(PlayContext? play) {
-    return AppBar(
-      backgroundColor: ArchiveTone.of(context).surface,
-      leading: BackButton(onPressed: () => context.router.maybePop()),
-      centerTitle: false,
-      title: Text(
-        play?.title ?? 'Back',
-        style: Theme.of(context).textTheme.headlineMedium,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: ArchiveTone.of(context).surface,
+        leading: BackButton(onPressed: () => context.router.maybePop()),
+        centerTitle: false,
+        title: Text(
+          play?.title ?? 'Back',
+          style: Theme.of(context).textTheme.headlineMedium,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          if (_animeId != null && _animeId! > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(child: ArchiveWorkLink(animeId: _animeId)),
+            ),
+        ],
       ),
-      actions: [
-        if (_animeId != null && _animeId! > 0)
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Center(child: ArchiveWorkLink(animeId: _animeId)),
-          ),
-      ],
+      body: play?.rule == null ? _buildTrailerBody() : _buildOnlineBody(play!),
     );
-  }
-
-  /// 进入/退出全屏：只切 App 自己的全屏状态 + 系统栏/方向，
-  /// 不 push 新路由、不创建第二个 Video
-  Future<void> _toggleFullscreen() async {
-    if (isDesktop()) return;
-    final entering = !_isFullscreen;
-    setState(() => _isFullscreen = entering);
-    debugPrint('[Play] fullscreen => $entering');
-    if (entering) {
-      await Future.wait([
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-        SystemChrome.setPreferredOrientations(const [
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]),
-      ]);
-    } else {
-      await _restoreSystemUi();
-    }
-  }
-
-  Future<void> _restoreSystemUi() async {
-    await Future.wait([
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
-      SystemChrome.setPreferredOrientations(const []),
-    ]);
   }
 
   Widget _buildOnlineBody(PlayContext play) {
@@ -388,21 +296,57 @@ class _VideoPageState extends ConsumerState<VideoPage>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 760;
-          if (wide) {
-            // 宽屏（桌面 / 平板横屏）：左播放器 + 右侧线路分集栏
-            return Row(
-              children: [
-                Expanded(child: _buildPlayer(play)),
-                SizedBox(width: 260, child: _buildEpisodePanel(play)),
-              ],
+          final landscape = constraints.maxWidth > constraints.maxHeight;
+
+          // 用 min/max 而不是 clamp：极端尺寸（软键盘弹出 / 超矮窗口）下
+          // clamp 的上下界会倒挂并抛 ArgumentError。
+          final double maxPlayerHeight = constraints.maxHeight * 0.55;
+          final double playerHeight = math.max(
+            0.0,
+            math.min(
+              math.max(constraints.maxWidth * 9 / 16, 180.0),
+              maxPlayerHeight,
+            ),
+          );
+
+          // 三个尺寸分支都用同一个 Stack，且第 0 个子节点始终是播放器，
+          // 只改 Positioned 的参数，保证旋转 / 全屏切换时 BetterPlayer 的
+          // Element 槽位不变。否则布局分支一变，BetterPlayer 被 unmount 会
+          // dispose controller，它的 dispose 里又会 pop 全屏路由并强制转回竖屏。
+          Widget positionedPlayer() {
+            if (wide) {
+              return Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                right: 260,
+                child: _buildPlayer(play),
+              );
+            }
+            if (landscape) {
+              return Positioned.fill(child: _buildPlayer(play));
+            }
+            return Positioned(
+              left: 0,
+              top: 0,
+              right: 0,
+              height: playerHeight,
+              child: _buildPlayer(play),
             );
           }
-          final landscape = constraints.maxWidth > constraints.maxHeight;
-          if (landscape) {
-            // 手机横屏：播放器占满，选集收进底部弹层
-            return Stack(
-              children: [
-                Positioned.fill(child: _buildPlayer(play)),
+
+          return Stack(
+            children: [
+              positionedPlayer(),
+              if (wide)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 260,
+                  child: _buildEpisodePanel(play),
+                )
+              else if (landscape)
                 Positioned(
                   right: 12,
                   bottom: 12,
@@ -417,23 +361,15 @@ class _VideoPageState extends ConsumerState<VideoPage>
                       ),
                     ),
                   ),
+                )
+              else
+                Positioned(
+                  left: 0,
+                  top: playerHeight,
+                  right: 0,
+                  bottom: 0,
+                  child: _buildEpisodePanel(play),
                 ),
-              ],
-            );
-          }
-          // 手机竖屏：上方 16:9 播放器 + 下方分集面板
-          final playerHeight = (constraints.maxWidth * 9 / 16).clamp(
-            180.0,
-            constraints.maxHeight * 0.55,
-          );
-          return Column(
-            children: [
-              SizedBox(
-                height: playerHeight,
-                width: double.infinity,
-                child: _buildPlayer(play),
-              ),
-              Expanded(child: _buildEpisodePanel(play)),
             ],
           );
         },
@@ -441,44 +377,16 @@ class _VideoPageState extends ConsumerState<VideoPage>
     );
   }
 
-  /// 视频渲染区：统一包一层 MaterialVideoControlsTheme，
-  /// 移动端把全屏按钮换成 App 自己的实现
+  /// 视频渲染区：better_player 自带控制条（进度条 / 倍速 / 全屏）
   Widget _buildVideo() {
-    return MaterialVideoControlsTheme(
-      normal: MaterialVideoControlsThemeData(
-        bottomButtonBar: [
-          const MaterialPositionIndicator(),
-          const Spacer(),
-          if (isDesktop())
-            const MaterialFullscreenButton()
-          else
-            MaterialCustomButton(
-              icon: Icon(
-                _isFullscreen
-                    ? Icons.fullscreen_exit_rounded
-                    : Icons.fullscreen_rounded,
-              ),
-              onPressed: () => unawaited(_toggleFullscreen()),
-            ),
-        ],
-      ),
-      fullscreen: kDefaultMaterialVideoControlsThemeDataFullscreen,
-      child: Video(
-        key: ValueKey('video-${widget.animeVideo}-$_playerGeneration'),
-        controller: controller,
-        fit: BoxFit.contain,
-        controls: (VideoState state) {
-          return MaterialVideoControls(state);
-        },
-      ),
-    );
+    return BetterPlayer(key: _playerKey, controller: _controller);
   }
 
   Widget _buildPlayer(PlayContext play) {
     return Stack(
       children: [
         Positioned.fill(
-          // 视频渲染区:Video widget + VideoController
+          // 视频渲染区
           child: _buildVideo(),
         ),
         if (_resolving)
@@ -730,7 +638,7 @@ class _VideoPageState extends ConsumerState<VideoPage>
     );
   }
 
-  /// 解析并播放当前 (_roadIndex, _episodeIndex) -> sourceurl -> media_kit 开流
+  /// 解析并播放当前 (_roadIndex, _episodeIndex) -> sourceurl -> better_player 开流
   Future<void> _playEpisode() async {
     // 验证 playContext 是否存在
     if (widget.playContext == null) return;
@@ -750,8 +658,14 @@ class _VideoPageState extends ConsumerState<VideoPage>
 
     // 作废上一次解析；
     service.cancel();
-    // 停掉上一个媒体
-    await player.stop();
+    // 停掉上一个媒体（还没 setup 过 dataSource 时 pause 会抛 StateError）
+    if (_controller.isEngineReady) {
+      try {
+        await _controller.pause();
+      } catch (e) {
+        debugPrint('[Play] pause old media failed: $e');
+      }
+    }
 
     final pageUrl = play.episodePageUrl(_roadIndex, _episodeIndex);
     final episodeLabel = _episodeDisplayName(play, _roadIndex, _episodeIndex);
@@ -769,17 +683,24 @@ class _VideoPageState extends ConsumerState<VideoPage>
       final source = await service.parseVideoSource(pageUrl);
       debugPrint('[Play] resolved => ${source.url} (${source.format})');
 
-      // 判断组件是否已销毁
-      if (!mounted) return;
+      // 判断组件是否已销毁（或控制器已被销毁，例如页面被弹出）
+      if (!mounted || _controller.isDisposed) return;
 
       // 组装请求头（规则 UA / Referer）
       final headers = _buildHttpHeaders(play);
 
-      // media_kit 开流
-      final media = Media(source.url, httpHeaders: headers);
-      _lastMedia = media;
-      await player.open(media, play: true);
-      if (!mounted) return;
+      // better_player 开流
+      await _controller.setupDataSource(
+        PlayerDataSource(
+          DataSourceType.network,
+          source.url,
+          headers: headers,
+          videoFormat: source.format == VideoSourceFormat.hls
+              ? VideoFormat.hls
+              : null,
+        ),
+      );
+      if (!mounted || _controller.isDisposed) return;
 
       setState(() => _resolving = false);
     } on VideoSourceTimeoutException {

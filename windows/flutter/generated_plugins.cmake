@@ -3,13 +3,11 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  better_player_windows
   bitsdojo_window_windows
   desktop_window
   flutter_qjs
-  media_kit_libs_windows_video
-  media_kit_video
   screen_retriever
-  volume_controller
   webview_windows
   window_manager
 )

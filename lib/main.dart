@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumberdash/lumberdash.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:movies/data/api/bangumi_endpoint.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/services/comic_source/comic_rule_catalog.dart';
@@ -50,7 +49,6 @@ void main() async {
       );
     });
   }
-  MediaKit.ensureInitialized();
 
   // 移动端：Android 15+ 强制 edge-to-edge，显式开启并让系统栏透明，
   // 页面自己用 MediaQuery.padding 让出状态栏 / 手势条。
