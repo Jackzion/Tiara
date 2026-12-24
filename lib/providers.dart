@@ -28,6 +28,7 @@ import 'package:movies/services/js/host_network.dart';
 import 'package:movies/services/js/js_engine_service.dart';
 import 'package:movies/services/novel/novel_text_loader.dart';
 import 'package:movies/services/video_source/webview_video_source_service.dart';
+import 'package:movies/state/bangumi_endpoint_controller.dart';
 import 'package:movies/utils/prefs.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,13 +40,21 @@ AppRouter appRouter(Ref ref) => AppRouter();
 
 /// Bangumi API 服务提供者
 /// 提供 BangumiApiService 实例（主数据源）
+/// watch 端点选择：设置里切换镜像后重建 service，候选链随之更新
 @Riverpod(keepAlive: true)
-BangumiApiService bangumiApiService(Ref ref) => BangumiApiService();
+BangumiApiService bangumiApiService(Ref ref) {
+  final endpoint = ref.watch(bangumiEndpointProvider);
+  return BangumiApiService(hosts: endpoint.v0Hosts);
+}
 
 /// Bangumi Next API 服务提供者
 /// 提供 BangumiNextApiService 实例（条目短评等 v0 缺失的社区数据）
+/// watch 端点选择：设置里切换镜像后重建 service，候选链随之更新
 @Riverpod(keepAlive: true)
-BangumiNextApiService bangumiNextApiService(Ref ref) => BangumiNextApiService();
+BangumiNextApiService bangumiNextApiService(Ref ref) {
+  final endpoint = ref.watch(bangumiEndpointProvider);
+  return BangumiNextApiService(hosts: endpoint.nextHosts);
+}
 
 /// AniList API 服务提供者
 /// 提供 AniListApiService 实例（补充横幅与 PV）
@@ -75,11 +84,12 @@ AnimeDatabase animeDatabase(Ref ref) {
 }
 
 /// 动漫数据仓库提供者（取数 + 解析，无缓存）
+/// watch 服务提供者：端点切换后仓库随之重建，避免持有旧 baseUrl 的 service
 @Riverpod(keepAlive: true)
 AnimeRepository animeRepository(Ref ref) => AnimeRepository(
-  bangumiApiService: ref.read(bangumiApiServiceProvider),
+  bangumiApiService: ref.watch(bangumiApiServiceProvider),
   aniListApiService: ref.read(anilistApiServiceProvider),
-  cache: ref.read(animeCacheRepositoryProvider),
+  cache: ref.watch(animeCacheRepositoryProvider),
 );
 
 /// 收藏仓库提供者（收藏 CRUD + 内存缓存）
@@ -93,10 +103,11 @@ LibraryRepository libraryRepository(Ref ref) =>
     LibraryRepository(dao: ref.read(libraryEntryDaoProvider));
 
 /// 详情快照缓存（SWR 的本地一侧）
+/// watch 服务提供者：端点切换后缓存仓库随之重建
 @Riverpod(keepAlive: true)
 AnimeCacheRepository animeCacheRepository(Ref ref) => AnimeCacheRepository(
   dao: ref.read(subjectCacheDaoProvider),
-  bangumiApiService: ref.read(bangumiApiServiceProvider),
+  bangumiApiService: ref.watch(bangumiApiServiceProvider),
   aniListApiService: ref.read(anilistApiServiceProvider),
   prefs: ref.read(prefsProvider.future),
 );

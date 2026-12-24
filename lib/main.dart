@@ -9,10 +9,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:movies/data/api/bangumi_endpoint.dart';
 import 'package:movies/providers.dart';
 import 'package:movies/services/comic_source/comic_rule_catalog.dart';
 import 'package:movies/services/follow/follow_providers.dart';
 import 'package:movies/services/gallery/gallery_providers.dart';
+import 'package:movies/state/bangumi_endpoint_controller.dart';
 import 'package:movies/state/genre_view_mode.dart';
 import 'package:movies/state/rule_subscription.dart';
 import 'package:movies/state/theme_mode.dart';
@@ -112,6 +114,10 @@ void main() async {
   final seedRuleSubscription = parseRuleSubscriptionState(
     sharedPrefs.getString(ruleSubscriptionPrefsKey),
   );
+  // Bangumi 端点：默认官方直连；用户选过镜像则沿用上次选择（含地址快照）
+  final seedBangumiEndpoint = BangumiEndpointSelection.decode(
+    sharedPrefs.getString(bangumiEndpointPrefsKey),
+  );
 
   runApp(
     ProviderScope(
@@ -119,6 +125,7 @@ void main() async {
         themeModeSeedProvider.overrideWithValue(seedThemeMode),
         genreViewModeSeedProvider.overrideWithValue(seedGenreViewMode),
         ruleSubscriptionSeedProvider.overrideWithValue(seedRuleSubscription),
+        bangumiEndpointSeedProvider.overrideWithValue(seedBangumiEndpoint),
       ],
       child: const MainApp(),
     ),

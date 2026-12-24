@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:movies/state/theme_mode.dart';
+import 'package:movies/ui/screens/settings/bangumi_mirror_section.dart';
 import 'package:movies/ui/screens/source_sheet/source_rules_dialog.dart';
 import 'package:movies/ui/theme/archive_tokens.dart';
 import 'package:movies/ui/widgets/archive/archive_ui.dart';
 
-/// 设置页（第 5 个导航 tab）：外观（浅 / 深主题）+ 规则管理 + 关于。
+/// 设置页（第 5 个导航 tab）：外观（浅 / 深主题）+ 数据源（Bangumi 镜像）+ 规则管理 + 关于。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -57,9 +58,11 @@ class SettingsScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 32),
+                    const BangumiMirrorSection(),
+                    const SizedBox(height: 32),
                     const ArchiveSection(
                       title: '规则',
-                      code: '02 / RULES',
+                      code: '03 / RULES',
                       subtitle: 'Kazumi 规则 · 视频线路与漫画图源',
                     ),
                     const SizedBox(height: 8),
@@ -70,7 +73,7 @@ class SettingsScreen extends ConsumerWidget {
                       onTap: () => showSourceRulesDialog(context),
                     ),
                     const SizedBox(height: 32),
-                    const ArchiveSection(title: '关于', code: '03 / ABOUT'),
+                    const ArchiveSection(title: '关于', code: '04 / ABOUT'),
                     const SizedBox(height: 8),
                     const _InfoRow(label: '应用', value: 'Tiara'),
                     const _InfoRow(

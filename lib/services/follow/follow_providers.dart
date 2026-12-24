@@ -10,14 +10,14 @@ import 'package:movies/services/follow/follow_tracker.dart';
 /// 刻意用普通 `Provider`（不进 codegen）：加 `@riverpod` 需要重跑
 /// build_runner 才能更新 `providers.g.dart`，这里用等价写法绕开。
 final animeEpisodeSourceProvider = Provider<AnimeEpisodeSource>((ref) {
-  return AnimeEpisodeSource(ref.read(bangumiApiServiceProvider));
+  return AnimeEpisodeSource(ref.watch(bangumiApiServiceProvider));
 });
 
 final followTrackerProvider = Provider<FollowTracker>((ref) {
-  final episodes = ref.read(animeEpisodeSourceProvider);
   return FollowTracker(
     library: ref.read(libraryRepositoryProvider),
-    loadEpisodes: episodes.airedEpisodes,
+    // 每次拉取时再取当前 source：端点切换后无需重启追更调度器
+    loadEpisodes: (id) => ref.read(animeEpisodeSourceProvider).airedEpisodes(id),
   );
 });
 
