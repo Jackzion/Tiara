@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:movies/data/api/request_throttle.dart';
 import 'package:movies/data/api/retry_interceptor.dart';
-import 'package:movies/data/api/timing_interceptor.dart';
+import 'package:movies/data/api/logging_interceptor.dart';
 
 /// AniList GraphQL API 地址
 const String anilistApiUrl = 'https://graphql.anilist.co';
@@ -28,7 +28,7 @@ class AniListApiService {
       },
     ));
     // 计时拦截器：所有请求自动打印耗时
-    dio.interceptors.add(TimingInterceptor(tag: 'AniList'));
+    dio.interceptors.add(LoggingInterceptor(tag: 'AniList'));
     // 5xx / 断连退避重试 2 次：extras 失败会冷却 30 分钟，值得多试一次
     dio.interceptors.add(RetryInterceptor(dio));
   }

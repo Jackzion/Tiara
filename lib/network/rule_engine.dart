@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:movies/data/api/logging_interceptor.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:movies/data/database/models/rules_model.dart';
@@ -23,7 +24,7 @@ class RuleEngine {
   RuleEngine({Dio? dio})
     : _dio =
           dio ??
-          Dio(
+          (Dio(
             BaseOptions(
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 20),
@@ -31,7 +32,7 @@ class RuleEngine {
               followRedirects: true,
               maxRedirects: 5,
             ),
-          );
+          )..interceptors.add(LoggingInterceptor(tag: 'RuleEngine')));
 
   // ---------------------------------------------------------------------------
   // 对外 API

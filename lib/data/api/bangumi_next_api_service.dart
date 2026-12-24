@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:lumberdash/lumberdash.dart';
 import 'package:movies/data/api/request_throttle.dart';
 import 'package:movies/data/api/retry_interceptor.dart';
-import 'package:movies/data/api/timing_interceptor.dart';
+import 'package:movies/data/api/logging_interceptor.dart';
 
 /// Bangumi Next API 基础地址
 /// v0（api.bgm.tv，见 bgumi_v0.yaml）没有 comments 端点；条目短评等
@@ -40,7 +40,7 @@ class BangumiNextApiService {
     );
 
     // 计时拦截器：所有请求自动打印耗时
-    dio.interceptors.add(TimingInterceptor(tag: 'BangumiNext'));
+    dio.interceptors.add(LoggingInterceptor(tag: 'BangumiNext'));
     // 同一主机瞬时 502/超时：先退避重试 2 次，再交回主机兜底换 api.bgm.tv
     dio.interceptors.add(RetryInterceptor(dio));
   }

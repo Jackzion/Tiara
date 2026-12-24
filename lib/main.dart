@@ -20,6 +20,7 @@ import 'package:movies/ui/search/global_search_scope.dart';
 import 'package:movies/ui/theme/theme.dart';
 import 'package:movies/ui/widgets/archive/archive_window_bar.dart';
 import 'package:movies/ui/widgets/toast/toast_scope.dart';
+import 'package:movies/utils/network_log_writer.dart';
 import 'package:movies/utils/system_proxy.dart';
 import 'package:movies/utils/utils.dart';
 import 'package:movies/utils/webview_probe.dart';
@@ -87,6 +88,11 @@ void main() async {
 
   // 初始化 lumberdash 日志工具
   putLumberdashToWork(withClients: [ColorizeLumberdash()]);
+
+  // 每次启动清空上一次的 Dio 日志文件（仅 debug 落盘）
+  if (kDebugMode) {
+    await NetworkLogWriter.instance.clearOnStartup();
+  }
 
   // 启动 APP 前检测 webView2 是否可用（仅 Windows 桌面有 WebView2）
   if (Platform.isWindows) {

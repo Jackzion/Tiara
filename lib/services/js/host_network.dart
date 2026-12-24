@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:movies/data/api/logging_interceptor.dart';
 
 /// Network/fetch 的 Host 实现（消息形状对标 Venera js_engine.dart:_http）
 ///
@@ -19,6 +20,7 @@ class HostNetwork {
           ) {
     // set cookie interceptor
     _dio.interceptors.add(_CookieJar());
+    _dio.interceptors.add(LoggingInterceptor(tag: 'JS'));
   }
 
   final Dio _dio;

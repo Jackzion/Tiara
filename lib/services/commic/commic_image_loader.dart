@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:lumberdash/lumberdash.dart';
+import 'package:movies/data/api/logging_interceptor.dart';
 import 'package:movies/data/api/request_throttle.dart';
 import 'package:movies/data/models/comic_source.dart';
 import 'package:path_provider/path_provider.dart';
@@ -21,7 +22,9 @@ class ComicImageException implements Exception {
 class ComicImageLoader {
 
   ComicImageLoader({Dio? dio, RequestThrottle? throttle})
-      : _dio = dio ?? Dio(),
+      : _dio =
+            dio ??
+            (Dio()..interceptors.add(LoggingInterceptor(tag: 'ComicImage'))),
         _throttle = throttle ??
             RequestThrottle(interval: const Duration(milliseconds: 300));
   

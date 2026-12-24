@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:movies/data/api/logging_interceptor.dart';
 import 'package:movies/data/models/source_rule.dart';
 import 'package:movies/network/rule_engine.dart';
 import 'package:movies/utils/rule_import_parser.dart';
@@ -171,7 +172,7 @@ class RuleSubscriptionService {
   RuleSubscriptionService({Dio? dio, RuleEngine? engine})
     : _dio =
           dio ??
-          Dio(
+          (Dio(
             BaseOptions(
               connectTimeout: const Duration(seconds: 15),
               sendTimeout: const Duration(seconds: 15),
@@ -181,7 +182,7 @@ class RuleSubscriptionService {
                 'Accept': 'application/vnd.github+json',
               },
             ),
-          ),
+          )..interceptors.add(LoggingInterceptor(tag: 'RuleSub'))),
       _engine = engine ?? RuleEngine();
 
   final Dio _dio;

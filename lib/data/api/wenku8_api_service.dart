@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:lumberdash/lumberdash.dart';
+import 'package:movies/data/api/logging_interceptor.dart';
 import 'package:movies/data/api/request_throttle.dart';
 
 /// wenku8 App XML API 客户端（经社区中继）。
@@ -15,7 +16,8 @@ import 'package:movies/data/api/request_throttle.dart';
 /// - 节奏：连发会被限流/超时，全局 ≥2s 间隔（实测结论）
 class Wenku8ApiService {
   Wenku8ApiService({Dio? dio, RequestThrottle? throttle})
-      : _dio = dio ?? Dio(),
+      : _dio =
+            dio ?? (Dio()..interceptors.add(LoggingInterceptor(tag: 'Wenku8'))),
         _throttle = throttle ??
             RequestThrottle(interval: const Duration(seconds: 2)) {
     _dio.options = BaseOptions(

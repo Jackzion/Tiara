@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:movies/data/api/logging_interceptor.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// 内置源清单条目（assets/index.json，字段对齐 venera-configs）
@@ -49,7 +50,10 @@ class ComicSourceRuleEntry {
 /// 规则目录服务：解析内置清单 + 启动同步下载规则 .js。
 class RuleCatalogService {
   final Dio _dio;
-  RuleCatalogService({Dio? dio}) : _dio = dio ?? Dio();
+  RuleCatalogService({Dio? dio})
+    : _dio =
+          dio ??
+          (Dio()..interceptors.add(LoggingInterceptor(tag: 'RuleCatalog')));
 
   /// 规则下载基址（venera-configs 仓库的 CDN 镜像）。
   /// 条目自带 url 时优先用 url。
