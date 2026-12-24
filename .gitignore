@@ -74,3 +74,5 @@ test/
 
 # Release artifacts (apk / windows zip)
 /dist/
+
+.tmp_shots/
