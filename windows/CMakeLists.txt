@@ -81,6 +81,77 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# === Better Player (Windows) 运行期依赖 ===
+# better_player_windows 用 FFI 加载 mpv-2.dll / libmpv-2.dll（pub 包不随带二进制）。
+# 首次构建时下载到 build 目录并校验 MD5，之后直接安装到可执行文件旁边。
+function(_tiara_fetch_verified url md5 archive)
+  if(EXISTS "${archive}")
+    file(MD5 "${archive}" _existing_md5)
+    if(NOT _existing_md5 STREQUAL md5)
+      message(STATUS "MD5 mismatch, re-downloading ${archive}")
+      file(REMOVE "${archive}")
+    endif()
+  endif()
+  if(NOT EXISTS "${archive}")
+    message(STATUS "Downloading ${url} ...")
+    file(DOWNLOAD "${url}" "${archive}" SHOW_PROGRESS)
+  endif()
+  file(MD5 "${archive}" _actual_md5)
+  if(NOT _actual_md5 STREQUAL md5)
+    message(FATAL_ERROR "MD5 mismatch for ${archive}")
+  endif()
+endfunction()
+
+function(_tiara_extract_archive archive dest sentinel)
+  if(NOT EXISTS "${dest}/${sentinel}")
+    message(STATUS "Extracting ${archive} ...")
+    file(MAKE_DIRECTORY "${dest}")
+    execute_process(
+      COMMAND "${CMAKE_COMMAND}" -E tar xzf "${archive}"
+      WORKING_DIRECTORY "${dest}"
+      RESULT_VARIABLE _extract_result
+    )
+    if(NOT _extract_result EQUAL 0)
+      message(FATAL_ERROR "Failed to extract ${archive}")
+    endif()
+  endif()
+endfunction()
+
+set(TIARA_LIBMPV_ARCHIVE "${CMAKE_BINARY_DIR}/mpv-dev-x86_64-20230924-git-652a1dd.7z")
+set(TIARA_LIBMPV_DIR "${CMAKE_BINARY_DIR}/libmpv")
+_tiara_fetch_verified(
+  "https://github.com/media-kit/libmpv-win32-video-build/releases/download/2023-09-24/mpv-dev-x86_64-20230924-git-652a1dd.7z"
+  "a832ef24b3a6ff97cd2560b5b9d04cd8"
+  "${TIARA_LIBMPV_ARCHIVE}"
+)
+_tiara_extract_archive("${TIARA_LIBMPV_ARCHIVE}" "${TIARA_LIBMPV_DIR}" "libmpv-2.dll")
+
+set(TIARA_ANGLE_ARCHIVE "${CMAKE_BINARY_DIR}/ANGLE.7z")
+set(TIARA_ANGLE_DIR "${CMAKE_BINARY_DIR}/ANGLE")
+_tiara_fetch_verified(
+  "https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES/releases/download/v1.0.1/ANGLE.7z"
+  "e866f13e8d552348058afaafe869b1ed"
+  "${TIARA_ANGLE_ARCHIVE}"
+)
+_tiara_extract_archive("${TIARA_ANGLE_ARCHIVE}" "${TIARA_ANGLE_DIR}" "libEGL.dll")
+
+if(EXISTS "${TIARA_LIBMPV_DIR}/libmpv-2.dll")
+  install(FILES "${TIARA_LIBMPV_DIR}/libmpv-2.dll"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
+endif()
+foreach(_angle_dll
+    d3dcompiler_47.dll
+    libEGL.dll
+    libGLESv2.dll
+    vk_swiftshader.dll
+    vulkan-1.dll
+    zlib.dll)
+  if(EXISTS "${TIARA_ANGLE_DIR}/${_angle_dll}")
+    install(FILES "${TIARA_ANGLE_DIR}/${_angle_dll}"
+      DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
+  endif()
+endforeach()
+
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
