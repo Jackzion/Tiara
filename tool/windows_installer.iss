@@ -3,7 +3,7 @@
 ; Expects dist\Tiara-<version>-windows-x64\ to exist (flutter build windows --release output).
 
 #define AppName "Tiara"
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 #define AppExeName "tiara.exe"
 
 [Setup]
@@ -29,7 +29,7 @@ UninstallDisplayIcon={app}\{#AppExeName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-VersionInfoVersion=1.1.0.0
+VersionInfoVersion=1.2.0.0
 VersionInfoProductName={#AppName}
 VersionInfoDescription=Tiara Setup
 
