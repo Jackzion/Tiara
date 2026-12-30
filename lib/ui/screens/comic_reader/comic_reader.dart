@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
@@ -68,33 +69,62 @@ class ComicReader extends ConsumerStatefulWidget {
   ConsumerState<ComicReader> createState() => _ComicReaderState();
 }
 
-class _ComicReaderState extends ConsumerState<ComicReader> {
+class _ComicReaderState extends ConsumerState<ComicReader>
+    with SingleTickerProviderStateMixin<ComicReader> {
   PageController _pageController = PageController();
 
   /// 当前页（0-based，不含末尾「下一章」页）
   int _currentPage = 0;
 
-  /// 顶/底栏显隐（点屏幕中央切换）
+  /// 顶/底栏显隐（底部栏高度带中间区域切换）
   bool _showChrome = true;
 
-  /// 当前是否缩放中（缩放时侧边点击不翻页，避免误触）
+  /// 顶/底栏挤压动画（1 = 展开，0 = 收起）：显隐时真正改变画廊视口高度
+  late final AnimationController _chromeController;
+
+  /// 底部栏 key：动态测量底部栏高度（切栏热区高度），不写死
+  final GlobalKey _bottomBarKey = GlobalKey();
+
+  /// 动态测得的底部栏高度（含底部安全区）
+  double _bottomBarHeight = 0;
+
+  bool _bottomBarMeasureScheduled = false;
+
+  /// 画廊区域 key：点击时取画廊视口尺寸与局部坐标
+  final GlobalKey _galleryKey = GlobalKey();
+
+  /// 当前是否缩放中：放大时锁住 PageView 横滑，避免拖动平移图片时误触翻页
+  /// （空白区域点击翻页/切栏不受影响）
   bool _zoomed = false;
+
+  /// 各图片页的 State 引用（按「页序号:imageKey」索引），供点击时询问当前页命中
+  final Map<String, GlobalKey<_ComicPageViewState>> _pageKeys = {};
+
+  GlobalKey<_ComicPageViewState> _pageKey(int index, ComicPage page) =>
+      _pageKeys.putIfAbsent(
+        '$index:${page.imageKey}',
+        () => GlobalKey<_ComicPageViewState>(),
+      );
 
   /// 页面 hover 热区：只驱动「保存图片」按钮显隐，不触发整页 rebuild
   final ValueNotifier<bool> _pageHover = ValueNotifier<bool>(false);
 
   /// 图片适配模式（Prefs 持久化）
-  ComicFitMode _fitMode = ComicFitMode.contain;
+  final ComicFitMode _fitMode = ComicFitMode.contain;
 
   @override
   void initState() {
     super.initState();
+    _chromeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      value: 1,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _notifyVisible(0);
       _recordRead();
     });
-    _loadFitMode();
   }
 
   /// 记录「上次读到哪一话」：只写本地书库，失败不影响阅读
@@ -118,6 +148,7 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
 
   @override
   void dispose() {
+    _chromeController.dispose();
     _pageController.dispose();
     _pageHover.dispose();
     super.dispose();
@@ -133,7 +164,9 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
       _currentPage = 0;
       _zoomed = false;
       _showChrome = true;
+      _chromeController.value = 1;
       _pageHover.value = false;
+      _pageKeys.clear();
 
       // 换 epId 时旧 controller 位置不可信，直接换新
       _pageController.dispose();
@@ -145,25 +178,6 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
         _recordRead();
       });
     }
-  }
-
-  Future<void> _loadFitMode() async {
-    final prefs = await ref.read(prefsProvider.future);
-    if (!mounted) return;
-    setState(() {
-      _fitMode = ComicFitMode.parse(prefs.getString(_comicFitModeKey));
-    });
-  }
-
-  void _toggleFitMode() {
-    setState(() {
-      _fitMode = _fitMode == ComicFitMode.contain
-          ? ComicFitMode.width
-          : ComicFitMode.contain;
-    });
-    ref
-        .read(prefsProvider.future)
-        .then((prefs) => prefs.setString(_comicFitModeKey, _fitMode.name));
   }
 
   /// 作品编号：优先详情，其次显式传入
@@ -191,6 +205,32 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
     );
   }
 
+  void _toggleChrome() {
+    final next = !_showChrome;
+    setState(() => _showChrome = next);
+    if (next) {
+      _chromeController.forward();
+    } else {
+      _chromeController.reverse();
+    }
+  }
+
+  /// 布局后测量底部栏实际高度（含底部安全区），变化时更新切栏热区
+  void _scheduleBottomBarMeasure() {
+    if (_bottomBarMeasureScheduled) return;
+    _bottomBarMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bottomBarMeasureScheduled = false;
+      if (!mounted) return;
+      final renderObject = _bottomBarKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.hasSize) return;
+      final height = renderObject.size.height;
+      if (height > 0 && (height - _bottomBarHeight).abs() > 0.5) {
+        setState(() => _bottomBarHeight = height);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final readerAsync = ref.watch(
@@ -201,12 +241,32 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
       ),
     );
     final state = readerAsync.value;
+    _scheduleBottomBarMeasure();
     return Scaffold(
       backgroundColor: ArchiveTone.of(context).pageEnd,
-      body: Stack(
+      // 挤压式布局：顶/底栏显隐时真正收缩/扩展中间画廊视口高度
+      body: Column(
         children: [
-          // 正文：横向画廊
-          Positioned.fill(
+          // 顶部栏：章名 · 页码
+          SizeTransition(
+            sizeFactor: _chromeController,
+            alignment: Alignment.topCenter,
+            child: IgnorePointer(
+              ignoring: !_showChrome,
+              child: _TopBar(
+                title: state != null && state.chapterTitle.isNotEmpty
+                    ? state.chapterTitle
+                    : (widget.epTitle.isNotEmpty
+                          ? widget.epTitle
+                          : widget.title),
+                pageLabel: _pageLabel(state),
+                animeId: _animeId,
+                onBack: () => ref.read(appRouterProvider).maybePop(),
+              ),
+            ),
+          ),
+          // 正文：横向画廊（随工具栏显隐挤压/扩展）
+          Expanded(
             child: readerAsync.when(
               loading: () => const NotReady(),
               error: (e, st) => _ErrorView(
@@ -222,55 +282,35 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
               data: _buildGallery,
             ),
           ),
-          // 顶部栏：章名 · 页码（点中央显隐）
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
+          // 底部：页码分页 + 进度条 + 适配切换
+          SizeTransition(
+            sizeFactor: _chromeController,
+            alignment: Alignment.bottomCenter,
             child: IgnorePointer(
               ignoring: !_showChrome,
-              child: AnimatedOpacity(
-                opacity: _showChrome ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                child: _TopBar(
-                  title: state != null && state.chapterTitle.isNotEmpty
-                      ? state.chapterTitle
-                      : (widget.epTitle.isNotEmpty
-                            ? widget.epTitle
-                            : widget.title),
-                  pageLabel: _pageLabel(state),
-                  animeId: _animeId,
-                  onBack: () => ref.read(appRouterProvider).maybePop(),
-                ),
-              ),
-            ),
-          ),
-          // 底部：进度条 + 适配切换
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              ignoring: !_showChrome,
-              child: AnimatedOpacity(
-                opacity: _showChrome ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                child: _BottomBar(
-                  progress: _progress(state),
-                  pageLabel: _pageLabel(state),
-                  fitMode: _fitMode,
-                  onFitToggle: _toggleFitMode,
-                  pageCount: state?.pages.length ?? 0,
-                  currentPage: state == null || state.pages.isEmpty
-                      ? 0
-                      : _currentPage.clamp(0, state.pages.length - 1),
-                  onPageChanged: (page) {
-                    final maxIndex =
-                        (state?.pages.length ?? 0) +
-                        ((state?.nextEpId != null) ? 1 : 0) -
-                        1;
-                    _goToPage(page, maxIndex);
-                  },
+              child: NotificationListener<SizeChangedLayoutNotification>(
+                onNotification: (_) {
+                  _scheduleBottomBarMeasure();
+                  return true;
+                },
+                child: SizeChangedLayoutNotifier(
+                  child: _BottomBar(
+                    key: _bottomBarKey,
+                    progress: _progress(state),
+                    pageLabel: _pageLabel(state),
+                    onToggleChrome: _toggleChrome,
+                    pageCount: state?.pages.length ?? 0,
+                    currentPage: state == null || state.pages.isEmpty
+                        ? 0
+                        : _currentPage.clamp(0, state.pages.length - 1),
+                    onPageChanged: (page) {
+                      final maxIndex =
+                          (state?.pages.length ?? 0) +
+                          ((state?.nextEpId != null) ? 1 : 0) -
+                          1;
+                      _goToPage(page, maxIndex);
+                    },
+                  ),
                 ),
               ),
             ),
@@ -313,6 +353,7 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
           // 不和翻页手势抢竞技场（点按钮不可能翻页）
           Positioned.fill(
             child: GestureDetector(
+              key: _galleryKey,
               behavior: HitTestBehavior.translucent,
               onTapUp: (details) => _onTap(details, state),
               child: PageView.builder(
@@ -320,6 +361,8 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
                   '${widget.sourceKey}/${widget.comicId}/${widget.epId}',
                 ),
                 controller: _pageController,
+                // 缩放中交给 InteractiveViewer 平移，不让 PageView 抢横向拖动
+                physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
                 itemCount: state.pages.length + (hasNext ? 1 : 0),
                 onPageChanged: (index) {
                   setState(() => _currentPage = index);
@@ -344,7 +387,7 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
                     );
                   }
                   return _ComicPageView(
-                    key: ValueKey(state.pages[index].imageKey),
+                    key: _pageKey(index, state.pages[index]),
                     page: state.pages[index],
                     loader: loader,
                     sourceKey: widget.sourceKey,
@@ -449,17 +492,49 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
         : '${title}_${chapter}_p$pageNo';
   }
 
-  /// 点击区域：左 1/3 上一页、右 1/3 下一页、中央切换顶/底栏
+  /// 点击逻辑：
+  /// 1. 切栏热区：画廊底部「底部栏高度」带 × 横向中间 1/3（高度动态测量），
+  ///    优先判定，保证任何适配模式/图片比例下都能切换顶/底栏；
+  /// 2. 点在当前图片的实际绘制区域内：不翻页、不切栏，交给 InteractiveViewer；
+  /// 3. 图片外空白：仅左右 1/3 翻页，其余空白不翻页。
   void _onTap(TapUpDetails details, ComicReaderState state) {
-    final width = MediaQuery.of(context).size.width;
-    final dx = details.localPosition.dx;
-    final maxIndex = state.pages.length + (state.nextEpId != null ? 1 : 0) - 1;
-    if (dx < width / 3) {
-      if (!_zoomed) _goToPage(_currentPage - 1, maxIndex);
-    } else if (dx > width * 2 / 3) {
-      if (!_zoomed) _goToPage(_currentPage + 1, maxIndex);
-    } else {
-      setState(() => _showChrome = !_showChrome);
+    final total = state.pages.length + (state.nextEpId != null ? 1 : 0);
+    if (total <= 0) return;
+    final maxIndex = total - 1;
+
+    final galleryBox = _galleryKey.currentContext?.findRenderObject();
+    final hasGalleryBox = galleryBox is RenderBox && galleryBox.hasSize;
+    final Size gallerySize = hasGalleryBox
+        ? galleryBox.size
+        : MediaQuery.sizeOf(context);
+    final Offset local = hasGalleryBox
+        ? galleryBox.globalToLocal(details.globalPosition)
+        : details.localPosition;
+
+    // 切栏热区：底部栏高度带内、横向中间 1/3
+    if (_bottomBarHeight > 0 &&
+        local.dy >= gallerySize.height - _bottomBarHeight &&
+        local.dx >= gallerySize.width / 3 &&
+        local.dx <= gallerySize.width * 2 / 3) {
+      _toggleChrome();
+      return;
+    }
+
+    // 当前页是图片页时，询问该页点击是否落在图片实际绘制区域内
+    if (_currentPage >= 0 && _currentPage < state.pages.length) {
+      final page = state.pages[_currentPage];
+      final pageState =
+          _pageKeys['$_currentPage:${page.imageKey}']?.currentState;
+      if (pageState != null && pageState.isTapOnImage(details.globalPosition)) {
+        return;
+      }
+    }
+
+    // 图片外空白：左右侧翻页，其余空白不翻页
+    if (local.dx < gallerySize.width / 3) {
+      _goToPage(_currentPage - 1, maxIndex);
+    } else if (local.dx > gallerySize.width * 2 / 3) {
+      _goToPage(_currentPage + 1, maxIndex);
     }
   }
 }
@@ -516,10 +591,10 @@ class _TopBar extends StatelessWidget {
 /// 底部：页码聚焦分页 + 进度条 + 适配模式切换
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
+    super.key,
     required this.progress,
     required this.pageLabel,
-    required this.fitMode,
-    required this.onFitToggle,
+    required this.onToggleChrome,
     required this.pageCount,
     required this.currentPage,
     required this.onPageChanged,
@@ -527,8 +602,9 @@ class _BottomBar extends StatelessWidget {
 
   final double? progress;
   final String pageLabel;
-  final ComicFitMode fitMode;
-  final VoidCallback onFitToggle;
+
+  /// 点底部栏空白中间区域时切换顶/底栏显隐
+  final VoidCallback onToggleChrome;
 
   /// 本章图片页数（不含末尾「下一章」页）
   final int pageCount;
@@ -538,62 +614,48 @@ class _BottomBar extends StatelessWidget {
 
   final ValueChanged<int> onPageChanged;
 
+  void _handleBackgroundTap(BuildContext context, TapUpDetails details) {
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+    final width = renderObject.size.width;
+    final dx = details.localPosition.dx;
+    if (dx >= width / 3 && dx <= width * 2 / 3) {
+      onToggleChrome();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tone = ArchiveTone.of(context);
-    return Container(
-      color: tone.surface,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 页码聚焦分页：在当前页附近平滑缩放，翻页整条滑移
-            if (pageCount > 0)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-                child: ArchiveFocusPager(
-                  page: currentPage,
-                  totalPages: pageCount,
-                  onPageChanged: onPageChanged,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (details) => _handleBackgroundTap(context, details),
+      child: Container(
+        color: tone.surface,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 页码聚焦分页：在当前页附近平滑缩放，翻页整条滑移
+              if (pageCount > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                  child: ArchiveFocusPager(
+                    page: currentPage,
+                    totalPages: pageCount,
+                    onPageChanged: onPageChanged,
+                    onCurrentTap: onToggleChrome,
+                  ),
                 ),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 2,
+                backgroundColor: tone.hairline,
+                color: tone.ink,
               ),
-            LinearProgressIndicator(
-              value: progress,
-              minHeight: 2,
-              backgroundColor: tone.hairline,
-              color: tone.ink,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: onFitToggle,
-                    icon: Icon(
-                      fitMode == ComicFitMode.contain
-                          ? Icons.fit_screen
-                          : Icons.width_full,
-                      size: 18,
-                      color: tone.ink,
-                    ),
-                    label: Text(
-                      fitMode.label,
-                      style: body3Regular.copyWith(color: tone.ink),
-                    ),
-                  ),
-                  const Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 16),
-                    child: Text(
-                      pageLabel,
-                      style: body3Regular.copyWith(color: tone.muted),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -656,6 +718,15 @@ class _ComicPageViewState extends State<_ComicPageView> {
   /// 缩放矩阵（每页独立；监听用于判断「缩放中」）
   final TransformationController _transform = TransformationController();
 
+  /// 图片原始像素尺寸（每页只解析一次；null 表示尚未解析/解析失败）
+  Size? _imageSize;
+
+  /// 已解析尺寸对应的文件路径（重试换文件时重新解析）
+  String? _imageSizePath;
+
+  /// 异步解析序号：重试/销毁后丢弃过期结果
+  int _imageSizeToken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -668,6 +739,7 @@ class _ComicPageViewState extends State<_ComicPageView> {
 
   @override
   void dispose() {
+    _imageSizeToken++;
     _transform.removeListener(_onTransform);
     _transform.dispose();
     super.dispose();
@@ -678,17 +750,93 @@ class _ComicPageViewState extends State<_ComicPageView> {
     widget.onZoomChanged(scale > 1.05 || scale < 0.95);
   }
 
-  // imageLoader 加载图片
-  Future<File> _load() => widget.loader.ensure(
-    widget.page,
-    sourceKey: widget.sourceKey,
-    comicId: widget.comicId,
-    epId: widget.epId,
-  );
+  // imageLoader 加载图片；拿到本地文件后解析一次原始尺寸（不阻塞渲染）
+  Future<File> _load() {
+    final future = widget.loader.ensure(
+      widget.page,
+      sourceKey: widget.sourceKey,
+      comicId: widget.comicId,
+      epId: widget.epId,
+    );
+    future.then(
+      (file) {
+        if (!mounted) return;
+        _resolveImageSize(file);
+      },
+      onError: (Object _) {
+        // 加载失败由 FutureBuilder 展示错误页
+      },
+    );
+    return future;
+  }
+
+  /// 解析图片原始宽高：每页只做一次，结果缓存到 _imageSize
+  void _resolveImageSize(File file) {
+    if (_imageSizePath == file.path) return;
+    _imageSizePath = file.path;
+    final token = ++_imageSizeToken;
+    _readImageSize(file).then((size) {
+      if (!mounted || token != _imageSizeToken) return;
+      if (size == null) {
+        _imageSizePath = null;
+        return;
+      }
+      setState(() => _imageSize = size);
+    });
+  }
+
+  /// 读取编码图的原始宽高：ImageDescriptor 只解析文件头，不做整张解码，
+  /// 也不会分配 ui.Image；descriptor / buffer 在 finally 里及时释放。
+  Future<Size?> _readImageSize(File file) async {
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? descriptor;
+    try {
+      buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      return Size(descriptor.width.toDouble(), descriptor.height.toDouble());
+    } catch (_) {
+      return null;
+    } finally {
+      descriptor?.dispose();
+      buffer?.dispose();
+    }
+  }
+
+  /// 判断点击（全局坐标）是否落在当前图片的实际绘制区域内。
+  /// 只在 onTapUp 时调用；缩放/平移用逆矩阵换算回子坐标系再与图片矩形比较。
+  bool isTapOnImage(Offset globalPosition) {
+    final imageSize = _imageSize;
+    if (imageSize == null) return false;
+    // _ComicPageView 的根 RenderObject 即 InteractiveViewer 的视口布局盒
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return false;
+    final viewport = renderObject.size;
+    if (viewport.isEmpty) return false;
+
+    // 全局坐标 → InteractiveViewer 视口局部坐标
+    final viewportPoint = renderObject.globalToLocal(globalPosition);
+
+    // 与 Image 的 fit 保持一致：contain 会 letterbox，fitWidth 铺满宽度
+    final fitted = applyBoxFit(widget.fitMode.fit, imageSize, viewport);
+    final dst = fitted.destination;
+    final imageRect = Rect.fromLTWH(
+      (viewport.width - dst.width) / 2,
+      (viewport.height - dst.height) / 2,
+      dst.width,
+      dst.height,
+    );
+
+    // 视口坐标 → InteractiveViewer 子坐标系（逆变换）
+    final scenePoint = _transform.toScene(viewportPoint);
+    return imageRect.contains(scenePoint);
+  }
 
   // 删缓存重试
   void _retry() {
+    _imageSizeToken++;
+    _imageSizePath = null;
     setState(() {
+      _imageSize = null;
       _future = widget.loader
           .evict(
             imageKey: widget.page.imageKey,

@@ -16,6 +16,7 @@ class ArchiveFocusPager extends StatefulWidget {
     required this.page,
     required this.totalPages,
     required this.onPageChanged,
+    this.onCurrentTap,
     this.totalEntries,
     this.maxRadius = 3,
   });
@@ -27,6 +28,9 @@ class ArchiveFocusPager extends StatefulWidget {
   final int totalPages;
 
   final ValueChanged<int> onPageChanged;
+
+  /// 点当前页码（本来无操作）时的回调，供外层做切栏等交互
+  final VoidCallback? onCurrentTap;
 
   /// 右侧总条数（窄屏自动隐藏）
   final int? totalEntries;
@@ -54,7 +58,11 @@ class _ArchiveFocusPagerState extends State<ArchiveFocusPager> {
   int get _current => widget.page.clamp(0, _pages - 1);
 
   void _select(int index) {
-    if (index == _current || index < 0 || index >= _pages) return;
+    if (index < 0 || index >= _pages) return;
+    if (index == _current) {
+      widget.onCurrentTap?.call();
+      return;
+    }
     widget.onPageChanged(index);
   }
 
