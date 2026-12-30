@@ -365,31 +365,41 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
 
   /// 侧边栏浮层：左停靠面板 + 点右侧遮罩关闭
   Widget _buildSidebar(NovelReaderState state) {
+    final sidebarMaxWidth = MediaQuery.sizeOf(context).width * 0.78;
     return Positioned.fill(
-      child: Row(
-        children: [
-          NovelReaderSidebar(
-            bookTitle: state.bookTitle,
-            chapters: state.chapters,
-            currentChapterId: widget.chapterId,
-            loadParagraphs: (chapterId) async {
-              final text = await ref
-                  .read(novelRepositoryProvider)
-                  .loadText(widget.sourceKey, widget.bookId, chapterId);
-              return splitNovelParagraphs(text);
-            },
-            onJump: _onJump,
-            onClose: _closeSidebar,
-            initialTab: _sidebarTab,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _closeSidebar,
+        child: ColoredBox(
+          color: ArchivePalette.scrim,
+          child: Row(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: sidebarMaxWidth),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // 侧栏内部点击不关闭：消费事件
+                  onTap: () {},
+                  child: NovelReaderSidebar(
+                    bookTitle: state.bookTitle,
+                    chapters: state.chapters,
+                    currentChapterId: widget.chapterId,
+                    loadParagraphs: (chapterId) async {
+                      final text = await ref
+                          .read(novelRepositoryProvider)
+                          .loadText(widget.sourceKey, widget.bookId, chapterId);
+                      return splitNovelParagraphs(text);
+                    },
+                    onJump: _onJump,
+                    onClose: _closeSidebar,
+                    initialTab: _sidebarTab,
+                  ),
+                ),
+              ),
+              const Expanded(child: SizedBox()),
+            ],
           ),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _closeSidebar,
-              child: const ColoredBox(color: ArchivePalette.scrim),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -522,7 +532,6 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
                 data: _buildReader,
               ),
             ),
-            if (_sidebarVisible && state != null) _buildSidebar(state),
             // 顶部栏：书名 · 章名（点中央显隐）
             Positioned(
               top: 0,
@@ -575,6 +584,7 @@ class _NovelReaderState extends ConsumerState<NovelReader> {
                 ),
               ),
             ),
+            if (_sidebarVisible && state != null) _buildSidebar(state),
           ],
         ),
       ),

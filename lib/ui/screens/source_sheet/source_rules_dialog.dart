@@ -513,8 +513,11 @@ class _RuleToggle extends StatelessWidget {
 }
 
 Future<void> showSourceRulesDialog(BuildContext context) {
-  return showDialog<void>(
+  return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
     builder: (_) => const SourceRulesDialog(),
   );
 }

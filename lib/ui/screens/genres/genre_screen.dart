@@ -90,7 +90,7 @@ class _GenreScreenState extends ConsumerState<GenreScreen> {
                 media.padding.left + 16,
                 media.padding.top + 12,
                 media.padding.right + 16,
-                media.padding.bottom + 12,
+                media.padding.bottom,
               ),
               child: Align(
                 alignment: Alignment.topCenter,

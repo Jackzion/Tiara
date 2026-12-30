@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:colorize_lumberdash/colorize_lumberdash.dart';
-import 'package:desktop_window/desktop_window.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +24,7 @@ import 'package:movies/utils/network_log_writer.dart';
 import 'package:movies/utils/system_proxy.dart';
 import 'package:movies/utils/utils.dart';
 import 'package:movies/utils/webview_probe.dart';
+import 'package:movies/utils/window_prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -64,23 +64,28 @@ void main() async {
     );
   }
 
+  // 预读 prefs：窗口尺寸 / 主题模式 / 类型页展示模式等首帧前就要用到
+  final sharedPrefs = await SharedPreferences.getInstance();
+
   // 桌面端专属：window_manager / desktop_window 只有 Windows/Linux/macOS
   // 原生实现，Android 上调用会抛 MissingPluginException 卡死启动流程。
   if (isDesktop()) {
     // set window options before show
     await windowManager.ensureInitialized();
-    WindowOptions windowOptions = const WindowOptions(
+    // 恢复上次退出时保存的窗口尺寸，没有记录则用默认 700×600
+    final windowSize = loadWindowSize(sharedPrefs) ?? defaultWindowSize;
+    final windowOptions = WindowOptions(
       // hide title bar
       titleBarStyle: TitleBarStyle.hidden,
+      size: windowSize,
+      minimumSize: minWindowSize,
     );
-    windowManager.waitUntilReadyToShow(windowOptions, () async {
+    // 拦截系统关闭（Alt+F4 / 任务栏关闭），交给 WindowListener 先落盘尺寸再退出
+    await windowManager.setPreventClose(true);
+    await windowManager.waitUntilReadyToShow(windowOptions, () async {
       await windowManager.show();
       await windowManager.focus();
     });
-
-    // 桌面端限制窗口最小尺寸，避免过小导致布局不可用
-    windowManager.setMinimumSize(const Size(700, 600));
-    await DesktopWindow.setWindowSize(const Size(700, 600));
   }
 
   // 全局应用系统代理（API 请求与图片加载都走代理）
@@ -101,7 +106,6 @@ void main() async {
   }
 
   // 主题模式 / 类型页展示模式：预先读一次 prefs 作为初始值，避免首帧闪一下默认值
-  final sharedPrefs = await SharedPreferences.getInstance();
   final seedThemeMode = parseThemeMode(
     sharedPrefs.getString(themeModePrefsKey),
   );
@@ -137,10 +141,19 @@ class MainApp extends ConsumerStatefulWidget {
   ConsumerState<MainApp> createState() => _MainAppState();
 }
 
-class _MainAppState extends ConsumerState<MainApp> {
+class _MainAppState extends ConsumerState<MainApp> with WindowListener {
+  /// 退出流程防重入
+  bool _exiting = false;
+
+  /// 窗口尺寸写入队列：串行化多次 resize / 退出写入，避免旧值覆盖新值
+  Future<void> _windowSizeTask = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
+    if (isDesktop()) {
+      windowManager.addListener(this);
+    }
     // 提前注入图库索引：阅读器保存图片时就能写索引行，
     // 不必等用户先打开过图库页
     ref.read(galleryStoreProvider);
@@ -152,6 +165,63 @@ class _MainAppState extends ConsumerState<MainApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(RuleCatalogService().syncOnStartup());
     });
+  }
+
+  @override
+  void dispose() {
+    if (isDesktop()) {
+      windowManager.removeListener(this);
+    }
+    super.dispose();
+  }
+
+  /// 拖拽缩放结束时持久化窗口尺寸（最大化 / 全屏 / 最小化时不覆盖常规尺寸）
+  @override
+  void onWindowResized() {
+    unawaited(_persistWindowSize());
+  }
+
+  /// 系统关闭（Alt+F4 / 任务栏关闭）被 setPreventClose 拦截：
+  /// 先落盘窗口尺寸，再真正销毁窗口退出
+  @override
+  void onWindowClose() {
+    unawaited(_quitApp());
+  }
+
+  Future<void> _persistWindowSize() {
+    if (!isDesktop()) return Future<void>.value();
+    _windowSizeTask = _windowSizeTask.then((_) => _writeWindowSize());
+    return _windowSizeTask;
+  }
+
+  Future<void> _writeWindowSize() async {
+    try {
+      if (await windowManager.isMinimized() ||
+          await windowManager.isMaximized() ||
+          await windowManager.isFullScreen()) {
+        return;
+      }
+      final size = await windowManager.getSize();
+      final prefs = await SharedPreferences.getInstance();
+      await saveWindowSize(prefs, size);
+    } catch (_) {
+      // 窗口状态读取 / 持久化失败不影响正常使用与退出
+    }
+  }
+
+  Future<void> _quitApp() async {
+    if (_exiting) return;
+    _exiting = true;
+    try {
+      await _persistWindowSize();
+      await windowManager.setPreventClose(false);
+      await windowManager.destroy();
+    } catch (_) {
+      // 极端情况下兜底：直接关闭，避免窗口关不掉
+      _exiting = false;
+      await windowManager.setPreventClose(false);
+      await windowManager.close();
+    }
   }
 
   @override

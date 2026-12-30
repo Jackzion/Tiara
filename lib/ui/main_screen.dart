@@ -106,10 +106,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
           config: <Breakpoint, SlotLayoutConfig>{
             Breakpoints.small: SlotLayout.from(
               key: const Key('bottomNavigation'),
-              builder: (_) => AdaptiveScaffold.standardBottomNavigationBar(
+              builder: (_) => NavigationBar(
                 destinations: _navDestinations,
-                currentIndex: currentIndex,
+                selectedIndex: currentIndex,
                 onDestinationSelected: _onNavSelected,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
               ),
             ),
           },

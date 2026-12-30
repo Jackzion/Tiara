@@ -161,12 +161,6 @@ class _NovelReaderSidebarState extends State<NovelReaderSidebar> {
           Row(
             children: [
               const ArchiveCode('READER / INDEX'),
-              const Spacer(),
-              ArchiveIconButton(
-                icon: Icons.close,
-                label: '关闭侧栏',
-                onPressed: widget.onClose,
-              ),
             ],
           ),
           const SizedBox(height: 4),
