@@ -198,7 +198,7 @@ class _GlobalSearchScopeState extends State<GlobalSearchScope> {
     if (keyword.isEmpty) return;
 
     final container = ProviderScope.containerOf(context, listen: false);
-    container.read(currentNavIndexProvider.notifier).goTo(1);
+    container.read(currentNavIndexProvider.notifier).goTo(2);
     container.read(searchStateProvider.notifier).searchByKeyword(keyword);
   }
 
