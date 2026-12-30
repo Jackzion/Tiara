@@ -69,7 +69,7 @@ class ComicReader extends ConsumerStatefulWidget {
 }
 
 class _ComicReaderState extends ConsumerState<ComicReader> {
-  final PageController _pageController = PageController();
+  PageController _pageController = PageController();
 
   /// 当前页（0-based，不含末尾「下一章」页）
   int _currentPage = 0;
@@ -123,6 +123,30 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(ComicReader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // rebuild pageController
+    if (oldWidget.sourceKey != widget.sourceKey ||
+        oldWidget.comicId != widget.comicId ||
+        oldWidget.epId != widget.epId) {
+      _currentPage = 0;
+      _zoomed = false;
+      _showChrome = true;
+      _pageHover.value = false;
+
+      // 换 epId 时旧 controller 位置不可信，直接换新
+      _pageController.dispose();
+      _pageController = PageController();
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _notifyVisible(0);
+        _recordRead();
+      });
+    }
+  }
+
   Future<void> _loadFitMode() async {
     final prefs = await ref.read(prefsProvider.future);
     if (!mounted) return;
@@ -157,10 +181,11 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
         .notifyVisible(index);
   }
 
-  void _goToPage(int index) {
+  void _goToPage(int index, int maxIndex) {
     if (!_pageController.hasClients) return;
+    final target = index.clamp(0, maxIndex);
     _pageController.animateToPage(
-      index,
+      target,
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOut,
     );
@@ -239,7 +264,13 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
                   currentPage: state == null || state.pages.isEmpty
                       ? 0
                       : _currentPage.clamp(0, state.pages.length - 1),
-                  onPageChanged: _goToPage,
+                  onPageChanged: (page) {
+                    final maxIndex =
+                        (state?.pages.length ?? 0) +
+                        ((state?.nextEpId != null) ? 1 : 0) -
+                        1;
+                    _goToPage(page, maxIndex);
+                  },
                 ),
               ),
             ),
@@ -285,6 +316,9 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
               behavior: HitTestBehavior.translucent,
               onTapUp: (details) => _onTap(details, state),
               child: PageView.builder(
+                key: ValueKey(
+                  '${widget.sourceKey}/${widget.comicId}/${widget.epId}',
+                ),
                 controller: _pageController,
                 itemCount: state.pages.length + (hasNext ? 1 : 0),
                 onPageChanged: (index) {
@@ -419,10 +453,11 @@ class _ComicReaderState extends ConsumerState<ComicReader> {
   void _onTap(TapUpDetails details, ComicReaderState state) {
     final width = MediaQuery.of(context).size.width;
     final dx = details.localPosition.dx;
+    final maxIndex = state.pages.length + (state.nextEpId != null ? 1 : 0) - 1;
     if (dx < width / 3) {
-      if (!_zoomed) _goToPage(_currentPage - 1);
+      if (!_zoomed) _goToPage(_currentPage - 1, maxIndex);
     } else if (dx > width * 2 / 3) {
-      if (!_zoomed) _goToPage(_currentPage + 1);
+      if (!_zoomed) _goToPage(_currentPage + 1, maxIndex);
     } else {
       setState(() => _showChrome = !_showChrome);
     }
